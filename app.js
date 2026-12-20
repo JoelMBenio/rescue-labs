@@ -1,10 +1,31 @@
-// Rescue Labs - app logic (no frameworks, no build step).
+// Rescue Labs - public app logic (no frameworks, no build step).
 (function () {
   "use strict";
 
   var CFG = window.RESCUE_LABS_CONFIG;
-  var PAGES = ["home", "report", "volunteer", "rescues", "about", "done", "admin"];
+  var L = window.RL_LISTS;
+  var PAGES = ["home", "report", "animal", "myreports", "volunteer", "rescues", "about", "done"];
   var $ = function (id) { return document.getElementById(id); };
+  var qsa = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
+
+  // Small helper to build elements safely (text is never parsed as HTML).
+  function h(tag, attrs, kids) {
+    var el = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) {
+      if (k === "text") el.textContent = attrs[k];
+      else if (k === "cls") el.className = attrs[k];
+      else if (k.indexOf("on") === 0) el.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] != null) el.setAttribute(k, attrs[k]);
+    });
+    (kids || []).forEach(function (c) { if (c) el.appendChild(typeof c === "string" ? document.createTextNode(c) : c); });
+    return el;
+  }
+  function store(key, val) {
+    try {
+      if (val === undefined) return JSON.parse(localStorage.getItem(key));
+      localStorage.setItem(key, JSON.stringify(val));
+    } catch (e) { return null; }
+  }
 
   // ---------- Language ----------
   var lang = localStorage.getItem("rl-lang") ||
@@ -15,39 +36,75 @@
     if (vars) Object.keys(vars).forEach(function (k) { s = s.replace("{" + k + "}", vars[k]); });
     return s;
   }
+  function label(item) { return item[lang] || item.en; }
+  function typeLabel(value) {
+    var it = L.animalTypes.filter(function (a) { return a.value === value; })[0];
+    return it ? label(it) : (value || t("animalWord"));
+  }
+  function statusInfo(s) { return L.status[s] || { en: s || "Pending", ta: s || "Pending", cls: "pending" }; }
+  function fmtDate(iso, withTime) {
+    if (!iso) return "";
+    var d = new Date(iso);
+    if (isNaN(d)) return iso;
+    var o = { day: "2-digit", month: "short", year: "numeric" };
+    if (withTime) { o.hour = "2-digit"; o.minute = "2-digit"; }
+    return d.toLocaleString(lang === "ta" ? "ta-IN" : "en-IN", o);
+  }
 
   function applyLanguage() {
     document.documentElement.lang = lang;
-    document.querySelectorAll("[data-i18n]").forEach(function (el) {
-      el.textContent = t(el.getAttribute("data-i18n"));
-    });
-    $("langBtn").textContent = t("langSwitch");
-    if (lastLocation) showLocation(lastLocation);
+    qsa("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
+    qsa(".lang-toggle button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
+    $("typeOther").placeholder = t("typeOtherPh");
+    renderChips();
+    if (state.loc) showLocation();
+    refreshCurrentPage();
   }
-
-  $("langBtn").addEventListener("click", function () {
-    lang = lang === "en" ? "ta" : "en";
-    localStorage.setItem("rl-lang", lang);
-    applyLanguage();
+  qsa(".lang-toggle button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      lang = b.getAttribute("data-lang");
+      localStorage.setItem("rl-lang", lang);
+      applyLanguage();
+    });
   });
 
   // ---------- Contact details from config ----------
-  document.querySelectorAll(".phone-display").forEach(function (el) { el.textContent = CFG.EMERGENCY_PHONE_DISPLAY; });
-  $("emergencyBtn").href = "tel:" + CFG.EMERGENCY_PHONE;
-  document.querySelectorAll(".phone-link").forEach(function (el) { el.href = "tel:" + CFG.EMERGENCY_PHONE; });
-  $("teamEmail").href = "mailto:" + CFG.TEAM_EMAIL;
-  $("teamEmail").textContent = CFG.TEAM_EMAIL;
+  qsa(".phone-display").forEach(function (el) { el.textContent = CFG.EMERGENCY_PHONE_DISPLAY; });
+  qsa(".emergency-link").forEach(function (el) { el.href = "tel:" + CFG.EMERGENCY_PHONE; });
+  qsa(".insta-link").forEach(function (el) { el.href = CFG.INSTAGRAM_URL; });
+  qsa(".insta-handle").forEach(function (el) { el.textContent = CFG.INSTAGRAM_HANDLE; });
+  qsa(".public-email").forEach(function (el) { el.href = "mailto:" + CFG.PUBLIC_EMAIL; el.lastElementChild.textContent = CFG.PUBLIC_EMAIL; });
+  $("devNotice").hidden = !CFG.SHOW_DEV_NOTICE;
 
-  // ---------- Simple page router (#home, #report, ...) ----------
+  // ---------- Router: #home, #report, #report/qr, #report/RLA-0001, #animal/RLA-0001 ... ----------
+  // A QR code may also open ?animal=RLA-0001
+  var qAnimal = new URLSearchParams(location.search).get("animal");
+  if (qAnimal) history.replaceState(null, "", location.pathname + "#animal/" + encodeURIComponent(qAnimal));
+
+  var current = { page: "home", arg: "" };
   function route() {
-    var name = (location.hash || "#home").slice(1);
+    var parts = (location.hash || "#home").slice(1).split("/");
+    var name = parts[0], arg = decodeURIComponent(parts.slice(1).join("/") || "");
     if (PAGES.indexOf(name) < 0) name = "home";
+    if (name === "done" && !doneShown) name = "home";
+    current = { page: name, arg: arg };
     PAGES.forEach(function (p) { $("page-" + p).hidden = p !== name; });
-    document.querySelectorAll(".bottom-nav a").forEach(function (a) {
-      a.classList.toggle("active", a.getAttribute("data-nav") === name);
-    });
+    var navKey = name === "report" || name === "animal" || name === "myreports" || name === "done" ? "home" : name;
+    qsa(".bottom-nav a").forEach(function (a) { a.classList.toggle("active", a.getAttribute("data-nav") === navKey); });
     window.scrollTo(0, 0);
-    if (name === "rescues") loadRescues();
+    if (name !== "report") stopScanner();
+    if (name === "home") loadStats();
+    if (name === "report") startReport(arg);
+    if (name === "animal") loadAnimal(arg);
+    if (name === "myreports") loadMyReports();
+    if (name === "rescues") loadRescues(arg);
+    if (name !== "done") doneShown = false;
+  }
+  function refreshCurrentPage() {
+    if (current.page === "animal" && animalData) renderAnimal(animalData);
+    if (current.page === "myreports" && myReportsData) renderMyReports(myReportsData);
+    if (current.page === "rescues" && rescuesData) renderRescues(rescuesData, current.arg);
+    if (current.page === "report") showStep(state.step, true);
   }
   window.addEventListener("hashchange", route);
 
@@ -57,71 +114,265 @@
     el.textContent = msg;
     el.hidden = false;
     clearTimeout(toast.timer);
-    toast.timer = setTimeout(function () { el.hidden = true; }, 4000);
+    toast.timer = setTimeout(function () { el.hidden = true; }, 4500);
   }
-
   function showError(id, msg) {
     var el = $(id);
     el.textContent = msg || "";
     el.hidden = !msg;
     if (msg) el.scrollIntoView({ behavior: "smooth", block: "center" });
   }
-
   function validEmail(s) { return /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(s); }
-
-  // Accepts 98765 43210, +91 98765 43210, 098765 43210 → returns 10 digits or "".
+  // Accepts 98765 43210, +91 98765 43210, 098765 43210 -> returns 10 digits or "".
   function cleanPhone(s) {
     var d = String(s).replace(/\D/g, "");
     if (d.length === 12 && d.indexOf("91") === 0) d = d.slice(2);
     if (d.length === 11 && d[0] === "0") d = d.slice(1);
     return /^[6-9]\d{9}$/.test(d) ? d : "";
   }
-
-  function send(payload) {
+  function errMessage(code) {
+    if (code === "ANIMAL_NOT_FOUND") return t("errAnimalNotFound");
+    return t("errServer", { msg: code || "?" });
+  }
+  function post(payload) {
     if (!CFG.BACKEND_URL) return Promise.reject(new Error(t("errNotSetup")));
     if (!navigator.onLine) return Promise.reject(new Error(t("errNetwork")));
     // text/plain avoids a CORS "preflight", which Google Apps Script does not answer.
     return fetch(CFG.BACKEND_URL, {
-      method: "POST",
-      headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify(payload)
-    }).then(function (r) { return r.json(); }, function () {
-      throw new Error(t("errNetwork"));
-    }).then(function (res) {
-      if (!res || !res.ok) {
-        var e = new Error(res && res.error === "WRONG_PIN" ? t("errWrongPin") : t("errServer", { msg: (res && res.error) || "?" }));
-        throw e;
-      }
-      return res;
-    });
+      method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); }, function () { throw new Error(t("errNetwork")); })
+      .then(function (res) {
+        if (!res || !res.ok) throw new Error(errMessage(res && res.error));
+        return res;
+      });
   }
-
+  function get(params) {
+    if (!CFG.BACKEND_URL) return Promise.reject(new Error(t("errNotSetup")));
+    var qs = Object.keys(params).map(function (k) { return k + "=" + encodeURIComponent(params[k]); }).join("&");
+    return fetch(CFG.BACKEND_URL + "?" + qs).then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok) { var e = new Error(errMessage(res && res.error)); e.code = res && res.error; throw e; }
+        return res;
+      });
+  }
   function busy(btn, on, labelKey) {
     btn.disabled = on;
     btn.textContent = on ? t("sending") : t(labelKey);
   }
-
-  function showDone(titleKey, textKey) {
+  var doneShown = false;
+  function showDone(titleKey, textKey, id) {
+    doneShown = true;
     $("doneTitle").textContent = t(titleKey);
     $("doneText").textContent = t(textKey);
+    $("doneId").hidden = !id;
+    if (id) $("doneId").textContent = t("reportNumber", { id: id });
+    $("doneThanks").hidden = !id;
+    $("doneMyReports").hidden = !id;
     location.hash = "#done";
   }
 
-  // ---------- Photo (resized on the phone so it uploads fast) ----------
-  var photoData = null;
+  // ---------- Live rescue counter ----------
+  function setCount(n) { qsa(".rescue-count").forEach(function (el) { el.textContent = n; }); }
+  function loadStats() {
+    var cached = store("rl-count");
+    if (cached != null) setCount(cached);
+    if (!CFG.BACKEND_URL) return;
+    get({ action: "stats" }).then(function (res) { store("rl-count", res.rescued); setCount(res.rescued); }).catch(function () {});
+  }
 
-  $("photoInput").addEventListener("change", function (e) {
-    var file = e.target.files && e.target.files[0];
-    if (!file) return;
-    resizeImage(file, 1280, 0.75).then(function (dataUrl) {
-      photoData = dataUrl;
-      $("photoPreview").src = dataUrl;
-      $("photoPreview").hidden = false;
-      $("photoPrompt").hidden = true;
-      showError("photoError", "");
-    }).catch(function () { toast(t("errPhoto")); });
+  // =====================================================================
+  //  REPORT WIZARD
+  // =====================================================================
+  var state = {};
+  function resetReport() {
+    state = { step: "method", flow: [], animal: null, photo: null, type: "", conditions: [], loc: null, address: "" };
+    $("photoPreview").hidden = true; $("photoPrompt").hidden = false;
+    $("rDesc").value = ""; $("landmark").value = ""; $("typeOther").value = ""; $("typeOther").hidden = true;
+    $("locResult").hidden = true; $("manualId").value = "";
+    ["photoError", "detailsError", "locError", "contactError", "scanError"].forEach(function (id) { showError(id, ""); });
+    var me = store("rl-me") || {};
+    $("rName").value = me.name || ""; $("rPhone").value = me.phone || ""; $("rEmail").value = me.email || "";
+    renderChips();
+  }
+  var FLOW_PHOTO = ["method", "photo", "details", "location", "contact"];
+  var FLOW_QR = ["method", "scan", "photo", "details", "location", "contact"];
+
+  function startReport(arg) {
+    resetReport();
+    state.flow = FLOW_PHOTO;
+    if (arg === "qr") { state.flow = FLOW_QR; showStep("scan"); return; }
+    if (/^RLA-?\d+$/i.test(arg)) {
+      state.flow = FLOW_QR;
+      showStep("scan");
+      findAnimal(arg);
+      return;
+    }
+    showStep("method");
+  }
+
+  function showStep(step, quiet) {
+    state.step = step;
+    qsa(".rstep").forEach(function (el) { el.hidden = el.getAttribute("data-step") !== step; });
+    var i = state.flow.indexOf(step);
+    $("repProgress").style.width = Math.round(((i < 0 ? 0 : i) / (state.flow.length - 1)) * 100) + "%";
+    if (step === "photo") {
+      $("photoHelp").textContent = state.animal ? t("photoOptional") : t("photoHelp");
+      renderAnimalBanner();
+    }
+    if (step === "contact") renderSummary();
+    if (step !== "scan") stopScanner();
+    if (!quiet) window.scrollTo(0, 0);
+  }
+
+  $("repBack").addEventListener("click", function () {
+    var i = state.flow.indexOf(state.step);
+    if (i <= 0 || (state.step === "scan" && current.arg === "qr")) { location.hash = "#home"; return; }
+    var prev = state.flow[i - 1];
+    if (prev === "scan" && state.animal) prev = "method";
+    showStep(prev);
+  });
+  $("chooseQr").addEventListener("click", function () { state.flow = FLOW_QR; showStep("scan"); });
+  $("choosePhoto").addEventListener("click", function () { state.flow = FLOW_PHOTO; state.animal = null; showStep("photo"); });
+
+  qsa(".next-btn").forEach(function (btn) {
+    btn.addEventListener("click", function () {
+      var next = btn.getAttribute("data-next");
+      if (state.step === "photo" && !state.photo && !state.animal) return showError("photoError", t("errPhoto"));
+      if (state.step === "details") {
+        if (!state.type) return showError("detailsError", t("errType"));
+        if (state.type === "Other" && !$("typeOther").value.trim()) return showError("detailsError", t("errTypeOther"));
+        showError("detailsError", "");
+      }
+      if (state.step === "location" && !state.loc) return showError("locError", t("errLocation"));
+      showStep(next);
+    });
   });
 
+  // ---------- Chips (animal type, condition, volunteer choices) ----------
+  function chipButton(item, pressed, onClick, withSub) {
+    var kids = [];
+    if (item.e) kids.push(h("span", { cls: "e", "aria-hidden": "true", text: item.e }));
+    var txt = h("span", { text: label(item) });
+    if (withSub) txt.appendChild(h("small", { text: lang === "ta" ? item.tas : item.ens }));
+    kids.push(txt);
+    return h("button", { type: "button", cls: "chip", "aria-pressed": pressed ? "true" : "false", onclick: onClick }, kids);
+  }
+  var vol = { role: "Volunteer", help: [], availability: [], vehicle: "" };
+  function renderChips() {
+    var tc = $("typeChips"); tc.innerHTML = "";
+    L.animalTypes.forEach(function (a) {
+      tc.appendChild(chipButton(a, state.type === a.value, function () {
+        state.type = state.type === a.value ? "" : a.value;
+        showError("detailsError", "");
+        $("typeOther").hidden = state.type !== "Other";
+        renderChips();
+      }));
+    });
+    var cc = $("condChips"); cc.innerHTML = "";
+    L.conditions.forEach(function (c) {
+      cc.appendChild(chipButton(c, (state.conditions || []).indexOf(c.value) >= 0, function () {
+        var i = state.conditions.indexOf(c.value);
+        if (i >= 0) state.conditions.splice(i, 1); else state.conditions.push(c.value);
+        renderChips();
+      }, true));
+    });
+    [["roleChips", "roles", false, "role"], ["helpChips", "help", true], ["availChips", "availability", true], ["vehicleChips", "vehicle", false]].forEach(function (cfg) {
+      var box = $(cfg[0]); box.innerHTML = "";
+      var key = cfg[3] || cfg[1];
+      L[cfg[1]].forEach(function (it) {
+        var on = cfg[2] ? vol[key].indexOf(it.value) >= 0 : vol[key] === it.value;
+        box.appendChild(chipButton(it, on, function () {
+          if (cfg[2]) {
+            var i = vol[key].indexOf(it.value);
+            if (i >= 0) vol[key].splice(i, 1); else vol[key].push(it.value);
+          } else if (key === "role") vol.role = it.value;
+          else vol[key] = vol[key] === it.value ? "" : it.value;
+          renderChips();
+        }));
+      });
+    });
+  }
+
+  // ---------- QR scan (RL Collar) ----------
+  var scan = { stream: null, timer: null, on: false };
+  function stopScanner() {
+    scan.on = false;
+    clearTimeout(scan.timer);
+    if (scan.stream) scan.stream.getTracks().forEach(function (tr) { tr.stop(); });
+    scan.stream = null;
+    $("scanIdle").hidden = false;
+  }
+  $("scanStart").addEventListener("click", function () {
+    showError("scanError", "");
+    if (!("BarcodeDetector" in window) || !navigator.mediaDevices) return showError("scanError", t("errNoScanner"));
+    var detector;
+    try { detector = new window.BarcodeDetector({ formats: ["qr_code"] }); } catch (e) { return showError("scanError", t("errNoScanner")); }
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } }).then(function (stream) {
+      scan.stream = stream; scan.on = true;
+      var v = $("scanVideo"); v.srcObject = stream; v.play();
+      $("scanIdle").hidden = true;
+      (function tick() {
+        if (!scan.on) return;
+        if (v.readyState === 4) {
+          detector.detect(v).then(function (codes) {
+            var raw = codes && codes[0] && codes[0].rawValue;
+            var m = raw && String(raw).match(/RLA-?\d+/i);
+            if (m) { stopScanner(); findAnimal(m[0]); } else scan.timer = setTimeout(tick, 350);
+          }).catch(function () { scan.timer = setTimeout(tick, 500); });
+        } else scan.timer = setTimeout(tick, 300);
+      })();
+    }).catch(function () { stopScanner(); showError("scanError", t("errCamera")); });
+  });
+  function normId(s) {
+    var m = String(s).toUpperCase().match(/RLA-?(\d+)/);
+    return m ? "RLA-" + ("000" + Number(m[1])).slice(-4) : "";
+  }
+  $("manualGo").addEventListener("click", function () { findAnimal($("manualId").value); });
+  $("manualId").addEventListener("keydown", function (e) { if (e.key === "Enter") findAnimal($("manualId").value); });
+
+  function findAnimal(raw) {
+    var id = normId(raw);
+    showError("scanError", "");
+    if (!id) return showError("scanError", t("errAnimalNotFound"));
+    $("manualId").value = id;
+    $("manualGo").disabled = true;
+    get({ action: "animal", id: id }).then(function (res) {
+      state.animal = res.animal;
+      state.type = res.animal.animalType && L.animalTypes.some(function (a) { return a.value === res.animal.animalType; })
+        ? res.animal.animalType : (res.animal.animalType ? "Other" : "");
+      if (state.type === "Other") { $("typeOther").value = res.animal.animalType; $("typeOther").hidden = false; }
+      renderChips();
+      showStep("photo");
+    }).catch(function (err) {
+      showError("scanError", err.code === "ANIMAL_NOT_FOUND" ? t("errAnimalNotFound") : err.message);
+    }).then(function () { $("manualGo").disabled = false; });
+  }
+  function renderAnimalBanner() {
+    var b = $("animalBanner"), a = state.animal;
+    b.hidden = !a;
+    if (!a) return;
+    b.innerHTML = "";
+    b.appendChild(a.photo ? h("img", { src: a.photo, alt: "" }) : h("span", { cls: "ph", text: "🐾" }));
+    b.appendChild(h("div", {}, [
+      h("small", { text: t("reportingAbout") }),
+      h("b", { text: a.id + (a.name ? " · " + a.name : "") }),
+      h("small", { text: [typeLabel(a.animalType), a.regLocation].filter(Boolean).join(" · ") })
+    ]));
+  }
+
+  // ---------- Photo (resized on the phone so it uploads fast; this also removes GPS/EXIF data) ----------
+  function onPhoto(e) {
+    var file = e.target.files && e.target.files[0];
+    if (!file) return;
+    resizeImage(file, 1280, 0.78).then(function (dataUrl) {
+      state.photo = dataUrl;
+      $("photoPreview").src = dataUrl; $("photoPreview").hidden = false; $("photoPrompt").hidden = true;
+      showError("photoError", "");
+    }).catch(function () { toast(t("errPhoto")); });
+    e.target.value = "";
+  }
+  $("photoCamera").addEventListener("change", onPhoto);
+  $("photoGallery").addEventListener("change", onPhoto);
   function resizeImage(file, maxSide, quality) {
     return new Promise(function (resolve, reject) {
       var url = URL.createObjectURL(file);
@@ -129,8 +380,7 @@
       img.onload = function () {
         var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
         var c = document.createElement("canvas");
-        c.width = Math.round(img.width * scale);
-        c.height = Math.round(img.height * scale);
+        c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
         c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
         resolve(c.toDataURL("image/jpeg", quality));
@@ -140,138 +390,245 @@
     });
   }
 
-  // ---------- Location (phone GPS) ----------
-  var lastLocation = null;
-
-  function showLocation(loc) {
-    $("locText").textContent = loc.lat.toFixed(6) + ", " + loc.lng.toFixed(6) +
-      " (" + t("locAccuracy", { m: Math.round(loc.accuracy) }) + ")";
+  // ---------- Location (phone GPS + street address) ----------
+  function showLocation() {
+    var loc = state.loc;
+    $("locAddr").textContent = state.address || "";
+    $("locAddr").hidden = !state.address;
+    $("locText").textContent = loc.lat.toFixed(6) + ", " + loc.lng.toFixed(6) + " (" + t("locAccuracy", { m: Math.round(loc.accuracy) }) + ")";
     $("locMap").href = "https://www.google.com/maps?q=" + loc.lat + "," + loc.lng;
     $("locResult").hidden = false;
   }
-
   $("locBtn").addEventListener("click", function () {
     var btn = $("locBtn");
-    if (!("geolocation" in navigator)) { showError("locError", t("errLocUnsupported")); return; }
+    if (!("geolocation" in navigator)) return showError("locError", t("errLocUnsupported"));
     btn.disabled = true;
     btn.lastElementChild.textContent = t("gettingLocation");
     showError("locError", "");
     navigator.geolocation.getCurrentPosition(function (pos) {
-      lastLocation = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
-      showLocation(lastLocation);
-      btn.disabled = false;
-      btn.lastElementChild.textContent = t("getLocation");
+      state.loc = { lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy };
+      state.address = "";
+      showLocation();
+      btn.disabled = false; btn.lastElementChild.textContent = t("getLocation");
+      // Street address from OpenStreetMap (free). If it fails, the GPS point is still sent.
+      fetch("https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&accept-language=en&lat=" +
+        state.loc.lat + "&lon=" + state.loc.lng)
+        .then(function (r) { return r.json(); })
+        .then(function (j) { if (j && j.display_name) { state.address = j.display_name.slice(0, 240); showLocation(); } })
+        .catch(function () {});
     }, function (err) {
       showError("locError", err.code === 1 ? t("errLocDenied") : t("errLocOther"));
-      btn.disabled = false;
-      btn.lastElementChild.textContent = t("getLocation");
+      btn.disabled = false; btn.lastElementChild.textContent = t("getLocation");
     }, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
   });
 
-  // ---------- Report form ----------
-  $("reportForm").addEventListener("submit", function (e) {
-    e.preventDefault();
+  function animalTypeValue() { return state.type === "Other" ? ($("typeOther").value.trim() || "Other") : state.type; }
+  function renderSummary() {
+    var box = $("repSummary"); box.innerHTML = "";
+    var conds = state.conditions.map(function (v) {
+      var c = L.conditions.filter(function (x) { return x.value === v; })[0]; return c ? label(c) : v;
+    }).join(", ");
+    [[t("sumAnimal"), (state.type === "Other" ? animalTypeValue() : typeLabel(state.type)) + (state.animal ? " · " + state.animal.id : "")],
+     [t("sumCondition"), conds || "–"],
+     [t("sumPlace"), $("landmark").value.trim() || state.address || (state.loc ? state.loc.lat.toFixed(5) + ", " + state.loc.lng.toFixed(5) : "–")]
+    ].forEach(function (r) { box.appendChild(h("div", {}, [h("span", { text: r[0] }), h("b", { text: r[1] })])); });
+  }
+
+  $("reportSubmit").addEventListener("click", function () {
     var name = $("rName").value.trim(), email = $("rEmail").value.trim();
     var phone = cleanPhone($("rPhone").value);
-    ["photoError", "locError", "detailsError"].forEach(function (id) { showError(id, ""); });
-
-    if (!photoData) return showError("photoError", t("errPhoto"));
-    if (!lastLocation) return showError("locError", t("errLocation"));
-    if (!name || !email || !$("rPhone").value.trim()) return showError("detailsError", t("errRequired"));
-    if (!validEmail(email)) return showError("detailsError", t("errEmail"));
-    if (!phone) return showError("detailsError", t("errPhone"));
+    showError("contactError", "");
+    if (!name || !email || !$("rPhone").value.trim()) return showError("contactError", t("errRequired"));
+    if (!phone) return showError("contactError", t("errPhone"));
+    if (!validEmail(email)) return showError("contactError", t("errEmail"));
+    store("rl-me", { name: name, phone: phone, email: email });
 
     var btn = $("reportSubmit");
     busy(btn, true, "submitReport");
-    send({
-      type: "report",
-      lang: lang,
+    post({
+      type: "report", lang: lang,
+      animalId: state.animal ? state.animal.id : "",
+      animalType: animalTypeValue(), conditions: state.conditions, description: $("rDesc").value.trim(),
       name: name, email: email, phone: phone,
-      lat: lastLocation.lat, lng: lastLocation.lng, accuracy: Math.round(lastLocation.accuracy),
-      landmark: $("landmark").value.trim(),
-      notes: $("rNotes").value.trim(),
-      photo: photoData
-    }).then(function () {
-      $("reportForm").reset();
-      photoData = null; lastLocation = null;
-      $("photoPreview").hidden = true; $("photoPrompt").hidden = false; $("locResult").hidden = true;
-      showDone("reportDoneTitle", "reportDoneText");
+      lat: state.loc.lat, lng: state.loc.lng, accuracy: Math.round(state.loc.accuracy),
+      address: state.address, landmark: $("landmark").value.trim(),
+      photo: state.photo || ""
+    }).then(function (res) {
+      var mine = store("rl-myreports") || [];
+      mine.unshift(res.id);
+      store("rl-myreports", mine.slice(0, 30));
+      resetReport();
+      showDone("reportDoneTitle", "reportDoneText", res.id);
     }).catch(function (err) {
-      showError("detailsError", err.message);
+      showError("contactError", err.message);
     }).then(function () { busy(btn, false, "submitReport"); });
   });
 
-  // ---------- Volunteer form ----------
+  // =====================================================================
+  //  ANIMAL PROFILE (opened from the RL Collar QR code)
+  // =====================================================================
+  var animalData = null;
+  function loadAnimal(raw) {
+    var id = normId(raw);
+    animalData = null;
+    $("animalBody").hidden = true; $("animalLoading").hidden = false; showError("animalError", "");
+    if (!id) { $("animalLoading").hidden = true; return showError("animalError", t("errAnimalNotFound")); }
+    get({ action: "animal", id: id }).then(function (res) {
+      animalData = res; renderAnimal(res);
+    }).catch(function (err) {
+      showError("animalError", err.code === "ANIMAL_NOT_FOUND" ? t("errAnimalNotFound") : err.message);
+    }).then(function () { $("animalLoading").hidden = true; });
+  }
+  function renderAnimal(res) {
+    var a = res.animal;
+    $("animalBody").hidden = false;
+    $("anPhoto").hidden = !a.photo; $("anPhotoNone").hidden = !!a.photo;
+    if (a.photo) $("anPhoto").src = a.photo;
+    $("anId").textContent = a.id;
+    $("anName").textContent = a.name || typeLabel(a.animalType);
+    $("anMeta").textContent = [typeLabel(a.animalType), a.gender].filter(Boolean).join(" · ");
+    $("anStatus").textContent = a.status || "";
+    $("anStatus").hidden = !a.status;
+    var facts = $("anFacts"); facts.innerHTML = "";
+    [[t("registered"), fmtDate(a.registered)], [t("place"), a.regLocation], [t("collar"), a.collarNo],
+     [t("age"), a.age], [t("marks"), a.marks]].forEach(function (f) {
+      if (f[1]) facts.appendChild(h("div", {}, [h("dt", { text: f[0] }), h("dd", { text: f[1] })]));
+    });
+    $("anCondition").textContent = a.condition || t("noneYet");
+    $("anLastSeen").textContent = a.lastSeen ? a.lastSeen + (a.lastSeenAt ? " · " + fmtDate(a.lastSeenAt, true) : "") : t("noneYet");
+    $("anMap").hidden = a.lastLat == null;
+    if (a.lastLat != null) $("anMap").href = "https://www.google.com/maps?q=" + a.lastLat + "," + a.lastLng;
+    $("anReportBtn").href = "#report/" + a.id;
+    var list = $("anHistory"); list.innerHTML = "";
+    (res.history || []).forEach(function (m) {
+      list.appendChild(h("li", {}, [h("b", { text: m.type }), h("small", { text: fmtDate(m.date) }), h("div", { text: m.details })]));
+    });
+  }
+
+  // =====================================================================
+  //  YOUR REPORTS (reports sent from this phone)
+  // =====================================================================
+  var myReportsData = null;
+  function loadMyReports() {
+    var ids = store("rl-myreports") || [];
+    var box = $("myReportsList");
+    if (!ids.length) { box.innerHTML = ""; box.appendChild(h("div", { cls: "empty", text: t("noReports") })); return; }
+    if (!myReportsData) { box.innerHTML = ""; box.appendChild(h("div", { cls: "loading", text: t("loading") })); }
+    get({ action: "myreports", ids: ids.join(",") }).then(function (res) {
+      myReportsData = res.reports; renderMyReports(res.reports);
+    }).catch(function () { if (!myReportsData) { box.innerHTML = ""; box.appendChild(h("div", { cls: "empty", text: t("reportsError") })); } });
+  }
+  function renderMyReports(list) {
+    var box = $("myReportsList"); box.innerHTML = "";
+    if (!list.length) { box.appendChild(h("div", { cls: "empty", text: t("noReports") })); return; }
+    list.forEach(function (r) {
+      var st = statusInfo(r.status);
+      var info = h("div", { cls: "rep-info" }, [
+        h("div", { cls: "head" }, [h("p", { cls: "mono", text: r.id }), h("span", { cls: "badge " + st.cls, text: label(st) })]),
+        h("h3", { text: typeLabel(r.animalType) + (r.animalId ? " · " + r.animalId : "") }),
+        h("p", { text: fmtDate(r.date, true) })
+      ]);
+      var card = h("div", { cls: "rep-card" }, [
+        h("div", { cls: "rep-top" }, [
+          h("div", { cls: "rep-thumb" }, [r.photo ? h("img", { src: r.photo, alt: "", loading: "lazy" }) : h("span", { text: "🐾" })]),
+          info
+        ])
+      ]);
+      if (r.conditions) {
+        var tags = h("div", { cls: "rep-loc" });
+        r.conditions.split(", ").forEach(function (v) {
+          var c = L.conditions.filter(function (x) { return x.value === v; })[0];
+          tags.appendChild(h("span", { cls: "chip-tag", text: c ? label(c) : v }));
+        });
+        card.appendChild(tags);
+      }
+      if (r.address) card.appendChild(h("p", { cls: "rep-loc", text: "📍 " + r.address }));
+      if (isFinite(r.lat)) card.appendChild(h("a", { href: "https://www.google.com/maps?q=" + r.lat + "," + r.lng, target: "_blank", rel: "noopener", text: "↗ " + t("latestOnMap") }));
+      if (r.updates && r.updates.length > 1) {
+        var up = h("div", { cls: "rep-updates" }, [h("b", { text: t("updates") })]);
+        r.updates.slice(1).forEach(function (u) { up.appendChild(h("div", { text: u })); });
+        card.appendChild(up);
+      }
+      box.appendChild(card);
+    });
+  }
+
+  // =====================================================================
+  //  VOLUNTEER
+  // =====================================================================
   $("volForm").addEventListener("submit", function (e) {
     e.preventDefault();
     var name = $("vName").value.trim(), email = $("vEmail").value.trim(), area = $("vArea").value.trim();
     var phone = cleanPhone($("vPhone").value);
     showError("volError", "");
     if (!name || !email || !$("vPhone").value.trim() || !area) return showError("volError", t("errVolRequired"));
-    if (!validEmail(email)) return showError("volError", t("errEmail"));
     if (!phone) return showError("volError", t("errPhone"));
-    var help = Array.prototype.map.call(document.querySelectorAll("#volForm input[name=help]:checked"), function (c) { return c.value; });
-
+    if (!validEmail(email)) return showError("volError", t("errEmail"));
     var btn = $("volSubmit");
     busy(btn, true, "submitVol");
-    send({
-      type: "volunteer", lang: lang,
-      name: name, email: email, phone: phone, area: area,
-      help: help.join(", "), message: $("vMsg").value.trim()
+    post({
+      type: "volunteer", lang: lang, role: vol.role, name: name, email: email, phone: phone, area: area,
+      help: vol.help.join(", "), availability: vol.availability.join(", "), vehicle: vol.vehicle,
+      message: $("vMsg").value.trim()
     }).then(function () {
-      $("volForm").reset();
+      $("volForm").reset(); vol = { role: "Volunteer", help: [], availability: [], vehicle: "" }; renderChips();
       showDone("volDoneTitle", "volDoneText");
-    }).catch(function (err) {
-      showError("volError", err.message);
-    }).then(function () { busy(btn, false, "submitVol"); });
+    }).catch(function (err) { showError("volError", err.message); })
+      .then(function () { busy(btn, false, "submitVol"); });
   });
 
-  // ---------- Our Rescues counter ----------
-  function renderRescues(data) {
-    $("rescueCount").textContent = data.count;
-    var list = $("rescueList");
+  // =====================================================================
+  //  OUR RESCUES
+  // =====================================================================
+  var rescuesData = store("rl-rescues");
+  function loadRescues(arg) {
+    if (rescuesData) renderRescues(rescuesData, arg);
+    if (!CFG.BACKEND_URL) return;
+    get({ action: "rescues" }).then(function (res) {
+      rescuesData = res; store("rl-rescues", res); store("rl-count", res.count);
+      if (current.page === "rescues") renderRescues(res, current.arg);
+    }).catch(function () { if (!rescuesData) toast(t("rescuesError")); });
+  }
+  function renderRescues(data, arg) {
+    setCount(data.count);
+    var list = $("rescueList"), detail = $("rescueDetail");
+    var pick = arg && data.rescues.filter(function (r) { return String(r.no) === String(arg); })[0];
+    list.hidden = !!pick; detail.hidden = !pick;
     list.innerHTML = "";
-    (data.recent || []).forEach(function (r) {
-      var li = document.createElement("li");
-      li.textContent = r.animal + (r.place ? " – " + r.place : "");
-      var sm = document.createElement("small");
-      sm.textContent = r.date || "";
-      li.appendChild(sm);
-      list.appendChild(li);
+    if (pick) return renderRescueDetail(pick);
+    if (!data.rescues.length) { list.appendChild(h("div", { cls: "empty", text: t("rescuesEmpty") })); return; }
+    data.rescues.forEach(function (r) {
+      list.appendChild(h("button", { type: "button", cls: "rescue-card", onclick: function () { location.hash = "#rescues/" + r.no; } }, [
+        h("div", { cls: "rescue-thumb" }, [r.photo ? h("img", { src: r.photo, alt: "", loading: "lazy" }) : h("span", { text: "🐾" })]),
+        h("div", {}, [
+          h("h3", { text: t("rescueN", { n: r.no }) }),
+          h("p", { text: [typeLabel(r.animalType), r.location].filter(Boolean).join(" · ") }),
+          h("p", { text: fmtDate(r.date) }),
+          h("span", { cls: "badge", text: r.outcome }),
+          h("div", { cls: "link", text: t("viewDetails") })
+        ])
+      ]));
     });
   }
-
-  function loadRescues() {
-    var cached = localStorage.getItem("rl-rescues");
-    if (cached) { try { renderRescues(JSON.parse(cached)); } catch (e) {} }
-    if (!CFG.BACKEND_URL) { if (!cached) toast(t("rescuesNotSetup")); return; }
-    fetch(CFG.BACKEND_URL + "?action=rescues")
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res.ok) throw new Error();
-        localStorage.setItem("rl-rescues", JSON.stringify(res));
-        renderRescues(res);
-      })
-      .catch(function () { if (!cached) toast(t("rescuesError")); });
+  function renderRescueDetail(r) {
+    var d = $("rescueDetail"); d.innerHTML = "";
+    d.appendChild(h("a", { href: "#rescues", text: t("backToRescues") }));
+    var card = h("div", { cls: "card" }, [
+      h("h2", { text: t("rescueN", { n: r.no }) }),
+      h("span", { cls: "badge", text: r.outcome })
+    ]);
+    if (r.photo) card.appendChild(h("img", { cls: "rescue-photo", src: r.photo, alt: "" }));
+    var facts = h("dl", { cls: "facts" });
+    [[t("sumAnimal"), typeLabel(r.animalType) + (r.animalId ? " · " + r.animalId : "")], [t("rescueDate"), fmtDate(r.date)],
+     [t("location"), r.location], [t("releaseDate"), fmtDate(r.releaseDate)]].forEach(function (f) {
+      if (f[1]) facts.appendChild(h("div", {}, [h("dt", { text: f[0] }), h("dd", { text: f[1] })]));
+    });
+    card.appendChild(facts);
+    if (r.details) card.appendChild(h("p", { text: r.details }));
+    if (r.animalId) card.appendChild(h("a", { cls: "btn btn-secondary wide", href: "#animal/" + r.animalId, text: t("animalProfile") }));
+    (r.videos || []).forEach(function (u, i) { card.appendChild(h("p", {}, [h("a", { href: u, target: "_blank", rel: "noopener", text: "▶ " + t("videos") + " " + (i + 1) })])); });
+    d.appendChild(card);
   }
-
-  // ---------- Admin: add a completed rescue ----------
-  $("aDate").value = new Date().toISOString().slice(0, 10);
-  $("adminForm").addEventListener("submit", function (e) {
-    e.preventDefault();
-    showError("adminError", "");
-    var pin = $("aPin").value, animal = $("aAnimal").value.trim(), date = $("aDate").value;
-    if (!pin || !animal || !date) return showError("adminError", t("errAdmin"));
-    var btn = $("adminSubmit");
-    busy(btn, true, "adminAdd");
-    send({ type: "rescue", pin: pin, animal: animal, place: $("aPlace").value.trim(), date: date, notes: $("aNotes").value.trim() })
-      .then(function (res) {
-        toast(t("adminAdded", { n: res.count }));
-        $("aAnimal").value = ""; $("aPlace").value = ""; $("aNotes").value = "";
-      })
-      .catch(function (err) { showError("adminError", err.message); })
-      .then(function () { busy(btn, false, "adminAdd"); });
-  });
 
   // ---------- Offline notice ----------
   function updateOnline() { $("offlineBar").hidden = navigator.onLine; }
@@ -281,22 +638,18 @@
   // ---------- Install as app (PWA) ----------
   var installEvent = null;
   window.addEventListener("beforeinstallprompt", function (e) {
-    e.preventDefault();
-    installEvent = e;
-    $("installBtn").hidden = false;
+    e.preventDefault(); installEvent = e; $("installBtn").hidden = false;
   });
   $("installBtn").addEventListener("click", function () {
     if (!installEvent) return;
-    installEvent.prompt();
-    installEvent = null;
-    $("installBtn").hidden = true;
+    installEvent.prompt(); installEvent = null; $("installBtn").hidden = true;
   });
-
-  if ("serviceWorker" in navigator) {
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
     window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js"); });
   }
 
   // ---------- Start ----------
+  resetReport();
   applyLanguage();
   updateOnline();
   route();
