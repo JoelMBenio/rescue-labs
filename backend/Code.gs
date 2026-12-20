@@ -58,7 +58,7 @@ var SCHEMA = {
     ["verifiedBy", "Verified by"]
   ],
   Volunteers: [
-    ["id", "Volunteer ID"], ["received", "Received"], ["name", "Name"], ["email", "Email"], ["phone", "Phone"],
+    ["id", "Volunteer ID"], ["received", "Received"], ["role", "Joining as"], ["name", "Name"], ["email", "Email"], ["phone", "Phone"],
     ["area", "Area"], ["help", "Can help with"], ["availability", "Availability"], ["vehicle", "Has vehicle"],
     ["about", "About"], ["lang", "Language"], ["status", "Status"], ["notes", "Team notes"]
   ],
@@ -247,7 +247,7 @@ function handleVolunteer(d) {
   var name = clean(d.name, 80), email = clean(d.email, 120), phone = clean(d.phone, 15), area = clean(d.area, 100);
   if (!name || !isEmail(email) || !phone || !area) throw new Error("Missing details");
   var v = {
-    id: newId("VOL"), received: new Date(), name: name, email: email, phone: "'" + phone, area: area,
+    id: newId("VOL"), received: new Date(), role: clean(d.role, 40) || "Volunteer", name: name, email: email, phone: "'" + phone, area: area,
     help: clean(d.help, 200), availability: clean(d.availability, 120), vehicle: clean(d.vehicle, 40),
     about: clean(d.message, 500), lang: d.lang === "ta" ? "Tamil" : "English", status: "New", notes: ""
   };
@@ -255,18 +255,18 @@ function handleVolunteer(d) {
 
   safeMail({
     to: TEAM_EMAIL, replyTo: email, name: "Rescue Labs App",
-    subject: "🙋 New volunteer: " + name + " (" + area + ")",
-    htmlBody: "<h2 style='color:#1f8a52'>🙋 New volunteer registration</h2>" +
-      table([["Volunteer ID", v.id], ["Name", name], ["Phone", phone], ["Email", email], ["Area", area],
+    subject: "🙋 New " + v.role.toLowerCase() + " registration: " + name + " (" + area + ") – please review",
+    htmlBody: "<h2 style='color:#1f8a52'>🙋 New registration – approve it in the admin dashboard</h2>" +
+      table([["Volunteer ID", v.id], ["Joining as", v.role], ["Name", name], ["Phone", phone], ["Email", email], ["Area", area],
              ["Can help with", v.help || "-"], ["Availability", v.availability || "-"], ["Vehicle", v.vehicle || "-"], ["About", v.about || "-"]])
   });
   var ta = d.lang === "ta";
   safeMail({
     to: email, replyTo: PUBLIC_EMAIL, name: "Rescue Labs",
-    subject: ta ? "Rescue Labs – தன்னார்வலர் பதிவு கிடைத்தது" : "Rescue Labs – thank you for registering as a volunteer",
+    subject: ta ? "Rescue Labs – தன்னார்வலர் பதிவு கிடைத்தது" : "Rescue Labs – thank you for registering",
     htmlBody: ta
-      ? "<p>வணக்கம் " + esc(name) + ",</p><p>Rescue Labs தன்னார்வலராகப் பதிவு செய்ததற்கு நன்றி. எங்கள் குழு விரைவில் உங்களைத் தொடர்பு கொள்ளும்.</p><p>– Rescue Labs, பெரம்பலூர்</p>"
-      : "<p>Hello " + esc(name) + ",</p><p>Thank you for registering your interest in volunteering with Rescue Labs. Our team will contact you soon.</p><p>– Rescue Labs, Perambalur</p>"
+      ? "<p>வணக்கம் " + esc(name) + ",</p><p>Rescue Labs-இல் பதிவு செய்ததற்கு நன்றி. எங்கள் குழு உங்கள் பதிவைச் சரிபார்த்து விரைவில் உங்களைத் தொடர்பு கொள்ளும்.</p><p>– Rescue Labs, பெரம்பலூர்</p>"
+      : "<p>Hello " + esc(name) + ",</p><p>Thank you for registering with Rescue Labs as a " + esc(v.role.toLowerCase()) + ". Our team will review your registration and contact you soon.</p><p>– Rescue Labs, Perambalur</p>"
   });
   return { ok: true, id: v.id };
 }

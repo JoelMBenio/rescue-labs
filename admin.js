@@ -12,7 +12,8 @@
   var ANIMAL_STATUSES = ["Under Treatment", "Recovered", "Released", "Adopted", "Ongoing Care", "Deceased", "Unknown"];
   var OUTCOMES = ["Successfully Rescued", "Under Treatment", "Released to Natural Habitat", "Ongoing Care", "Adopted", "Unable to Rescue"];
   var MEDICAL_TYPES = ["Injury", "Treatment", "Vaccination", "Sterilisation", "Check-up", "Medicine", "Sighting", "Note"];
-  var VOL_STATUSES = ["New", "Contacted", "Active", "Inactive"];
+  var VOL_STATUSES = ["New", "Contacted", "Approved", "Inactive"];
+  var ROLES = L.roles.map(function (r) { return r.value; });
   var SURVEY_STATUSES = ["Not Surveyed", "In Progress", "Completed"];
   var GENDERS = ["Unknown", "Male", "Female"];
   var TYPES = L.animalTypes.map(function (a) { return a.value; });
@@ -200,7 +201,8 @@
      stat(by(function (r) { return r.method === "QR report"; }), "QR (collar) reports"),
      stat(D.animals.length, "Registered animals"),
      stat(D.volunteers.length, "Volunteers"),
-     stat(D.volunteers.filter(function (v) { return v.status === "Active"; }).length, "Active volunteers", "green")
+     stat(D.volunteers.filter(function (v) { return v.status === "Approved"; }).length, "Approved volunteers", "green"),
+     stat(D.volunteers.filter(function (v) { return v.role === "Veterinary doctor" && v.status === "Approved"; }).length, "Approved vets", "green")
     ].forEach(function (x) { st.appendChild(x); });
 
     var S = D.segments, sum = function (k) { return S.reduce(function (a, s) { return a + (Number(s[k]) || 0); }, 0); };
@@ -236,7 +238,7 @@
   ["fStatus", "fType", "fCond", "fSearch"].forEach(function (id) { $(id).addEventListener("input", renderReports); });
 
   function volunteerNames() {
-    return D.volunteers.filter(function (v) { return v.status !== "Inactive"; })
+    return D.volunteers.filter(function (v) { return v.status === "Approved"; })
       .map(function (v) { return v.name + " (" + v.phone + ")"; });
   }
   function shareText(r) {
@@ -604,12 +606,14 @@
 
   // =========================== VOLUNTEERS ===========================
   options($("vStatus"), VOL_STATUSES);
-  ["vStatus", "vSearch"].forEach(function (id) { $(id).addEventListener("input", renderVolunteers); });
+  options($("vRole"), ROLES);
+  ["vStatus", "vRole", "vSearch"].forEach(function (id) { $(id).addEventListener("input", renderVolunteers); });
   function renderVolunteers() {
     if (!D) return;
-    var fs = $("vStatus").value, q = $("vSearch").value.trim().toLowerCase();
+    var fs = $("vStatus").value, fr = $("vRole").value, q = $("vSearch").value.trim().toLowerCase();
     var list = D.volunteers.filter(function (v) {
       if (fs && v.status !== fs) return false;
+      if (fr && (v.role || "Volunteer") !== fr) return false;
       return !q || [v.name, v.area, v.help, v.availability, v.vehicle, v.phone, v.email].join(" ").toLowerCase().indexOf(q) >= 0;
     });
     var box = $("volList"); box.innerHTML = "";
@@ -630,8 +634,8 @@
       ].forEach(function (p) { if (p[1]) { kv.appendChild(h("dt", { text: p[0] })); kv.appendChild(h("dd", { text: p[1] })); } });
       box.appendChild(h("div", { cls: "acard" }, [
         h("p", { cls: "mono", text: v.id }),
-        h("h3", { text: v.name }),
-        h("span", { cls: "badge" + (v.status === "New" ? " pending" : v.status === "Inactive" ? " unable" : ""), text: v.status || "New" }),
+        h("h3", { text: v.name + " · " + (v.role || "Volunteer") }),
+        h("span", { cls: "badge" + (v.status === "New" ? " pending" : v.status === "Inactive" ? " unable" : v.status === "Contacted" ? " progress" : ""), text: v.status === "New" ? "New – needs approval" : (v.status || "New") }),
         kv,
         h("div", { cls: "row-actions" }, [
           h("a", { cls: "btn btn-ghost tiny", href: "tel:" + v.phone, text: "📞 Call" }),

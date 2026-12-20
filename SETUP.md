@@ -45,7 +45,7 @@ Open `admin.html` and log in with the Admin PIN. Ten wrong PINs lock the dashboa
 - **Reports:** change the status (Pending → In Progress → Successfully Rescued / Unable to Rescue), assign a volunteer, write remarks, call or WhatsApp the reporter, **share the report to a volunteer on WhatsApp**, register the animal for an RL Collar, or record a rescue.
 - **Animals & QR:** register animals and get Animal IDs (RLA-0001, …), edit details and photos, keep **medical history**, and **print RL Collar QR tags** (or download the QR as a PNG).
 - **Rescues:** verified rescue records. **The public counter R = rescue records whose outcome is not "Unable to Rescue".** New reports never change the counter.
-- **Volunteers:** registrations, with status (New / Contacted / Active / Inactive) and notes.
+- **Volunteers:** registrations of volunteers, veterinary doctors and animal rescuers. Each one needs manual approval (New → Contacted → Approved, or Inactive). Only approved people can be assigned to reports.
 - **Survey:** district segments on a map, with male/female dog, cat, other-animal and injured counts.
 
 Everything is also in the Google Sheet, so the team can view or fix records there directly. Do not rename the column headers.

@@ -257,7 +257,7 @@
     kids.push(txt);
     return h("button", { type: "button", cls: "chip", "aria-pressed": pressed ? "true" : "false", onclick: onClick }, kids);
   }
-  var vol = { help: [], availability: [], vehicle: "" };
+  var vol = { role: "Volunteer", help: [], availability: [], vehicle: "" };
   function renderChips() {
     var tc = $("typeChips"); tc.innerHTML = "";
     L.animalTypes.forEach(function (a) {
@@ -276,15 +276,17 @@
         renderChips();
       }, true));
     });
-    [["helpChips", "help", true], ["availChips", "availability", true], ["vehicleChips", "vehicle", false]].forEach(function (cfg) {
+    [["roleChips", "roles", false, "role"], ["helpChips", "help", true], ["availChips", "availability", true], ["vehicleChips", "vehicle", false]].forEach(function (cfg) {
       var box = $(cfg[0]); box.innerHTML = "";
+      var key = cfg[3] || cfg[1];
       L[cfg[1]].forEach(function (it) {
-        var on = cfg[2] ? vol[cfg[1]].indexOf(it.value) >= 0 : vol[cfg[1]] === it.value;
+        var on = cfg[2] ? vol[key].indexOf(it.value) >= 0 : vol[key] === it.value;
         box.appendChild(chipButton(it, on, function () {
           if (cfg[2]) {
-            var i = vol[cfg[1]].indexOf(it.value);
-            if (i >= 0) vol[cfg[1]].splice(i, 1); else vol[cfg[1]].push(it.value);
-          } else vol[cfg[1]] = vol[cfg[1]] === it.value ? "" : it.value;
+            var i = vol[key].indexOf(it.value);
+            if (i >= 0) vol[key].splice(i, 1); else vol[key].push(it.value);
+          } else if (key === "role") vol.role = it.value;
+          else vol[key] = vol[key] === it.value ? "" : it.value;
           renderChips();
         }));
       });
@@ -565,11 +567,11 @@
     var btn = $("volSubmit");
     busy(btn, true, "submitVol");
     post({
-      type: "volunteer", lang: lang, name: name, email: email, phone: phone, area: area,
+      type: "volunteer", lang: lang, role: vol.role, name: name, email: email, phone: phone, area: area,
       help: vol.help.join(", "), availability: vol.availability.join(", "), vehicle: vol.vehicle,
       message: $("vMsg").value.trim()
     }).then(function () {
-      $("volForm").reset(); vol = { help: [], availability: [], vehicle: "" }; renderChips();
+      $("volForm").reset(); vol = { role: "Volunteer", help: [], availability: [], vehicle: "" }; renderChips();
       showDone("volDoneTitle", "volDoneText");
     }).catch(function (err) { showError("volError", err.message); })
       .then(function () { busy(btn, false, "submitVol"); });
