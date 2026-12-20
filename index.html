@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Rescue Labs</title>
-  <meta name="description" content="Report an injured street animal with a photo and exact location. Rescue Labs, Perambalur.">
-  <meta name="theme-color" content="#c2410c">
+  <meta name="description" content="Rescue Labs – report injured and sick street animals in Perambalur, Tamil Nadu. Take a photo, share the location and send a rescue report.">
+  <meta name="theme-color" content="#173b59">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
@@ -14,179 +14,326 @@
 <body>
   <header class="topbar">
     <a href="#home" class="brand" aria-label="Rescue Labs home">
-      <img src="icons/icon-192.png" alt="" width="36" height="36">
+      <img src="icons/icon-192.png" alt="" width="34" height="34">
       <span>Rescue Labs</span>
     </a>
-    <button id="langBtn" class="lang-btn" type="button" aria-label="Change language">தமிழ்</button>
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="ta">தமிழ்</button>
+    </div>
   </header>
 
   <div id="offlineBar" class="offline-bar" hidden data-i18n="offline"></div>
 
   <main id="main">
-    <!-- HOME -->
+    <!-- ===================== HOME ===================== -->
     <section id="page-home" class="page">
+      <div class="home-top">
+        <a href="#rescues" class="counter-pill" aria-live="polite">
+          <span aria-hidden="true">🐾</span> <b class="rescue-count">–</b> <span data-i18n="animalsRescued"></span>
+        </a>
+      </div>
       <div class="hero">
-        <h1 data-i18n="tagline"></h1>
-        <p data-i18n="homeIntro"></p>
+        <img class="hero-logo" src="icons/logo-256.png" alt="Rescue Labs logo" width="96" height="96">
+        <h1>Rescue Labs</h1>
+        <p data-i18n="heroSub"></p>
       </div>
+      <p id="devNotice" class="dev-notice" hidden data-i18n="devNotice"></p>
+
       <a href="#report" class="big-btn btn-report">
-        <span class="big-icon" aria-hidden="true">🐾</span>
-        <span data-i18n="reportBtn"></span>
+        <span class="big-emoji" aria-hidden="true">🚨</span>
+        <span class="big-title" data-i18n="reportBtn"></span>
+        <span class="big-sub" data-i18n="reportSub"></span>
       </a>
-      <a id="emergencyBtn" href="tel:" class="big-btn btn-call">
-        <span class="big-icon" aria-hidden="true">📞</span>
-        <span>
-          <span data-i18n="callBtn"></span>
-          <small class="phone-display"></small>
+      <a href="tel:" class="big-btn btn-call emergency-link">
+        <svg class="ico ico-lg" viewBox="0 0 24 24" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+        <span class="big-title" data-i18n="callBtn"></span>
+        <span class="big-sub phone-display"></span>
+      </a>
+
+      <div class="tile-grid">
+        <a href="#report/qr" class="tile">
+          <span class="tile-ico" aria-hidden="true">📷</span>
+          <span><b data-i18n="scanCollar"></b><small data-i18n="scanCollarSub"></small></span>
+        </a>
+        <a href="#myreports" class="tile">
+          <span class="tile-ico" aria-hidden="true">📋</span>
+          <span><b data-i18n="yourReports"></b><small data-i18n="yourReportsSub"></small></span>
+        </a>
+      </div>
+
+      <a href="#volunteer" class="card-link">
+        <span class="tile-ico" aria-hidden="true">🤝</span>
+        <span><b data-i18n="joinVolunteer"></b><small data-i18n="joinVolunteerSub"></small></span>
+        <span class="chev" aria-hidden="true">›</span>
+      </a>
+      <a class="card-link insta-link" target="_blank" rel="noopener">
+        <span class="tile-ico insta" aria-hidden="true">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1" class="fill"/></svg>
         </span>
+        <span><b data-i18n="followInsta"></b><small class="insta-handle"></small></span>
+        <span class="chev" aria-hidden="true">›</span>
       </a>
-      <div class="home-links">
-        <a href="#volunteer" class="tile"><span aria-hidden="true">🙋</span><span data-i18n="navVolunteer"></span></a>
-        <a href="#rescues" class="tile"><span aria-hidden="true">❤️</span><span data-i18n="navRescues"></span></a>
-        <a href="#about" class="tile"><span aria-hidden="true">ℹ️</span><span data-i18n="navAbout"></span></a>
+      <p class="motto" data-i18n="motto"></p>
+    </section>
+
+    <!-- ===================== REPORT (step by step) ===================== -->
+    <section id="page-report" class="page" hidden>
+      <div class="page-head">
+        <button type="button" class="back-btn" id="repBack" aria-label="Back">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </button>
+        <div>
+          <h1 data-i18n="reportTitle"></h1>
+          <p class="sub" data-i18n="reportTitleAlt"></p>
+        </div>
+      </div>
+      <div class="progress" aria-hidden="true"><div id="repProgress"></div></div>
+
+      <!-- Step: how to report -->
+      <div class="rstep" data-step="method">
+        <h2 data-i18n="howReport"></h2>
+        <button type="button" class="choice choice-main" id="chooseQr">
+          <span class="choice-ico" aria-hidden="true">🔳</span>
+          <span><b data-i18n="withQr"></b><small data-i18n="withQrSub"></small></span>
+        </button>
+        <button type="button" class="choice" id="choosePhoto">
+          <span class="choice-ico" aria-hidden="true">📸</span>
+          <span><b data-i18n="withoutQr"></b><small data-i18n="withoutQrSub"></small></span>
+        </button>
+        <p class="hint" data-i18n="urgentHint"></p>
+      </div>
+
+      <!-- Step: scan RL Collar -->
+      <div class="rstep" data-step="scan" hidden>
+        <h2 data-i18n="scanTitle"></h2>
+        <p class="muted" data-i18n="scanHelp"></p>
+        <div class="scanner">
+          <video id="scanVideo" playsinline muted></video>
+          <div id="scanIdle" class="scan-idle"><span aria-hidden="true">🔳</span></div>
+        </div>
+        <button type="button" id="scanStart" class="btn btn-primary wide" data-i18n="startCamera"></button>
+        <p class="field-error" id="scanError" hidden></p>
+        <label for="manualId" class="lbl" data-i18n="typeId"></label>
+        <div class="row">
+          <input id="manualId" type="text" autocomplete="off" autocapitalize="characters" placeholder="RLA-0001" maxlength="20">
+          <button type="button" id="manualGo" class="btn btn-secondary" data-i18n="find"></button>
+        </div>
+      </div>
+
+      <!-- Step: photo -->
+      <div class="rstep" data-step="photo" hidden>
+        <div id="animalBanner" class="animal-banner" hidden></div>
+        <h2 data-i18n="stepPhoto"></h2>
+        <p class="muted" id="photoHelp" data-i18n="photoHelp"></p>
+        <label class="photo-pick" for="photoCamera">
+          <img id="photoPreview" alt="" hidden>
+          <span id="photoPrompt"><span class="big-emoji" aria-hidden="true">📷</span><span data-i18n="takePhoto"></span></span>
+        </label>
+        <input id="photoCamera" type="file" accept="image/*" capture="environment" class="visually-hidden">
+        <input id="photoGallery" type="file" accept="image/*" class="visually-hidden">
+        <label for="photoGallery" class="btn btn-ghost wide" data-i18n="fromGallery"></label>
+        <p class="field-error" id="photoError" hidden></p>
+        <button type="button" class="btn btn-primary wide big next-btn" data-next="details" data-i18n="continue"></button>
+      </div>
+
+      <!-- Step: animal type + condition -->
+      <div class="rstep" data-step="details" hidden>
+        <h2 data-i18n="animalDetails"></h2>
+        <p class="muted" data-i18n="whatSee"></p>
+        <p class="lbl"><span data-i18n="animalType"></span> <span class="req">*</span></p>
+        <div class="chips two" id="typeChips"></div>
+        <input id="typeOther" type="text" maxlength="40" hidden>
+        <p class="lbl" data-i18n="injuryCondition"></p>
+        <div class="chips two" id="condChips"></div>
+        <label for="rDesc" class="lbl" data-i18n="describe"></label>
+        <textarea id="rDesc" rows="3" maxlength="600"></textarea>
+        <p class="field-error" id="detailsError" hidden></p>
+        <button type="button" class="btn btn-primary wide big next-btn" data-next="location" data-i18n="continue"></button>
+      </div>
+
+      <!-- Step: location -->
+      <div class="rstep" data-step="location" hidden>
+        <h2 data-i18n="stepLocation"></h2>
+        <p class="muted" data-i18n="locationHelp"></p>
+        <button type="button" id="locBtn" class="btn btn-primary wide big">📍 <span data-i18n="getLocation"></span></button>
+        <div id="locResult" class="loc-result" hidden>
+          <p class="loc-addr" id="locAddr"></p>
+          <p class="loc-coords" id="locText"></p>
+          <a id="locMap" target="_blank" rel="noopener" data-i18n="viewMap"></a>
+        </div>
+        <p class="field-error" id="locError" hidden></p>
+        <label for="landmark" class="lbl" data-i18n="landmark"></label>
+        <input id="landmark" type="text" maxlength="200" autocomplete="off">
+        <button type="button" class="btn btn-primary wide big next-btn" data-next="contact" data-i18n="continue"></button>
+      </div>
+
+      <!-- Step: reporter -->
+      <div class="rstep" data-step="contact" hidden>
+        <h2 data-i18n="stepDetails"></h2>
+        <p class="muted" data-i18n="contactHelp"></p>
+        <label for="rName" class="lbl" data-i18n="name"></label>
+        <input id="rName" type="text" maxlength="80" autocomplete="name">
+        <label for="rPhone" class="lbl" data-i18n="phone"></label>
+        <input id="rPhone" type="tel" maxlength="15" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
+        <label for="rEmail" class="lbl" data-i18n="email"></label>
+        <input id="rEmail" type="email" maxlength="120" autocomplete="email" inputmode="email">
+        <div class="summary" id="repSummary"></div>
+        <p class="field-error" id="contactError" hidden></p>
+        <button type="button" id="reportSubmit" class="btn btn-primary wide big" data-i18n="submitReport"></button>
+        <p class="hint" data-i18n="urgentHint"></p>
       </div>
     </section>
 
-    <!-- REPORT -->
-    <section id="page-report" class="page" hidden>
-      <h1 data-i18n="reportTitle"></h1>
-      <form id="reportForm" novalidate>
-        <div class="step">
-          <h2><span class="num">1</span><span data-i18n="stepPhoto"></span></h2>
-          <label class="photo-pick" for="photoInput">
-            <img id="photoPreview" alt="" hidden>
-            <span id="photoPrompt"><span class="big-icon" aria-hidden="true">📷</span><span data-i18n="takePhoto"></span></span>
-          </label>
-          <input id="photoInput" type="file" accept="image/*" capture="environment" class="visually-hidden">
-          <p class="field-error" id="photoError" hidden data-i18n="errPhoto"></p>
-        </div>
-
-        <div class="step">
-          <h2><span class="num">2</span><span data-i18n="stepLocation"></span></h2>
-          <button type="button" id="locBtn" class="btn btn-secondary wide">📍 <span data-i18n="getLocation"></span></button>
-          <div id="locResult" class="loc-result" hidden>
-            <p><strong data-i18n="locFound"></strong> <span id="locText"></span></p>
-            <a id="locMap" target="_blank" rel="noopener" data-i18n="viewMap"></a>
+    <!-- ===================== ANIMAL PROFILE (RL Collar) ===================== -->
+    <section id="page-animal" class="page" hidden>
+      <div class="page-head">
+        <a href="#home" class="back-btn" aria-label="Back">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </a>
+        <div><h1 data-i18n="animalProfile"></h1><p class="sub" data-i18n="rlCollar"></p></div>
+      </div>
+      <div id="animalLoading" class="loading" data-i18n="loading"></div>
+      <p id="animalError" class="field-error" hidden></p>
+      <div id="animalBody" hidden>
+        <div class="profile-card">
+          <div class="profile-photo"><img id="anPhoto" alt="" hidden><span id="anPhotoNone" aria-hidden="true">🐾</span></div>
+          <div class="profile-main">
+            <p class="mono" id="anId"></p>
+            <h2 id="anName"></h2>
+            <p class="muted" id="anMeta"></p>
+            <span class="badge" id="anStatus"></span>
           </div>
-          <p class="field-error" id="locError" hidden></p>
-          <label for="landmark" class="lbl" data-i18n="landmark"></label>
-          <input id="landmark" name="landmark" type="text" maxlength="200" autocomplete="off">
         </div>
-
-        <div class="step">
-          <h2><span class="num">3</span><span data-i18n="stepDetails"></span></h2>
-          <label for="rName" class="lbl" data-i18n="name"></label>
-          <input id="rName" name="name" type="text" required maxlength="80" autocomplete="name">
-          <label for="rEmail" class="lbl" data-i18n="email"></label>
-          <input id="rEmail" name="email" type="email" required maxlength="120" autocomplete="email" inputmode="email">
-          <label for="rPhone" class="lbl" data-i18n="phone"></label>
-          <input id="rPhone" name="phone" type="tel" required maxlength="15" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
-          <label for="rNotes" class="lbl" data-i18n="notes"></label>
-          <textarea id="rNotes" name="notes" rows="3" maxlength="500"></textarea>
-          <p class="field-error" id="detailsError" hidden></p>
+        <dl class="facts" id="anFacts"></dl>
+        <div class="callout">
+          <b data-i18n="latestCondition"></b>
+          <p id="anCondition"></p>
+          <b data-i18n="lastSeen"></b>
+          <p id="anLastSeen"></p>
+          <a id="anMap" target="_blank" rel="noopener" data-i18n="viewMap" hidden></a>
         </div>
-
-        <button type="submit" id="reportSubmit" class="btn btn-primary wide big" data-i18n="submitReport"></button>
-        <p class="hint" data-i18n="urgentHint"></p>
-      </form>
+        <a id="anReportBtn" class="btn btn-primary wide big" data-i18n="reportThisAnimal"></a>
+        <a href="tel:" class="btn btn-navy wide emergency-link"><span data-i18n="callBtn"></span></a>
+        <h3 data-i18n="history"></h3>
+        <ol class="timeline" id="anHistory"></ol>
+        <p class="hint" data-i18n="qrNotGps"></p>
+      </div>
     </section>
 
-    <!-- VOLUNTEER -->
+    <!-- ===================== YOUR REPORTS ===================== -->
+    <section id="page-myreports" class="page" hidden>
+      <div class="page-head">
+        <a href="#home" class="back-btn" aria-label="Back">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+        </a>
+        <div><h1 data-i18n="yourReports"></h1><p class="sub" data-i18n="yourReportsAlt"></p></div>
+      </div>
+      <p class="muted" data-i18n="yourReportsHelp"></p>
+      <div id="myReportsList"></div>
+    </section>
+
+    <!-- ===================== VOLUNTEER ===================== -->
     <section id="page-volunteer" class="page" hidden>
-      <h1 data-i18n="volTitle"></h1>
-      <p data-i18n="volIntro"></p>
-      <form id="volForm" novalidate>
+      <div class="title-row"><span class="title-ico" aria-hidden="true">🤝</span><h1 data-i18n="volTitle"></h1></div>
+      <div class="card"><p data-i18n="volIntro"></p></div>
+      <div class="note-card"><span aria-hidden="true">❤️</span><p data-i18n="volRoles"></p></div>
+      <form id="volForm" class="card" novalidate>
         <label for="vName" class="lbl" data-i18n="name"></label>
-        <input id="vName" name="name" type="text" required maxlength="80" autocomplete="name">
-        <label for="vEmail" class="lbl" data-i18n="email"></label>
-        <input id="vEmail" name="email" type="email" required maxlength="120" autocomplete="email" inputmode="email">
+        <input id="vName" type="text" maxlength="80" autocomplete="name">
         <label for="vPhone" class="lbl" data-i18n="phone"></label>
-        <input id="vPhone" name="phone" type="tel" required maxlength="15" autocomplete="tel" inputmode="tel">
+        <input id="vPhone" type="tel" maxlength="15" autocomplete="tel" inputmode="tel">
+        <label for="vEmail" class="lbl" data-i18n="email"></label>
+        <input id="vEmail" type="email" maxlength="120" autocomplete="email" inputmode="email">
         <label for="vArea" class="lbl" data-i18n="area"></label>
-        <input id="vArea" name="area" type="text" required maxlength="100">
-        <fieldset class="checks">
-          <legend class="lbl" data-i18n="howHelp"></legend>
-          <label><input type="checkbox" name="help" value="Rescue"> <span data-i18n="helpRescue"></span></label>
-          <label><input type="checkbox" name="help" value="Transport"> <span data-i18n="helpTransport"></span></label>
-          <label><input type="checkbox" name="help" value="Foster"> <span data-i18n="helpFoster"></span></label>
-          <label><input type="checkbox" name="help" value="Vet"> <span data-i18n="helpVet"></span></label>
-          <label><input type="checkbox" name="help" value="Food / Donation"> <span data-i18n="helpFood"></span></label>
-        </fieldset>
+        <input id="vArea" type="text" maxlength="100">
+        <p class="lbl" data-i18n="howHelp"></p>
+        <div class="chips" id="helpChips"></div>
+        <p class="lbl" data-i18n="availability"></p>
+        <div class="chips" id="availChips"></div>
+        <p class="lbl" data-i18n="vehicle"></p>
+        <div class="chips" id="vehicleChips"></div>
         <label for="vMsg" class="lbl" data-i18n="whyJoin"></label>
-        <textarea id="vMsg" name="message" rows="3" maxlength="500"></textarea>
+        <textarea id="vMsg" rows="3" maxlength="500"></textarea>
         <p class="field-error" id="volError" hidden></p>
         <button type="submit" id="volSubmit" class="btn btn-primary wide big" data-i18n="submitVol"></button>
       </form>
+      <p class="hint" data-i18n="volNote"></p>
     </section>
 
-    <!-- OUR RESCUES -->
+    <!-- ===================== OUR RESCUES ===================== -->
     <section id="page-rescues" class="page" hidden>
-      <h1 data-i18n="rescuesTitle"></h1>
+      <h1 class="center" data-i18n="rescuesTitle"></h1>
       <div class="counter-card">
-        <div id="rescueCount" class="counter" aria-live="polite">–</div>
-        <div data-i18n="rescuesLabel"></div>
+        <div class="counter-paws" aria-hidden="true">🐾</div>
+        <div class="counter rescue-count" aria-live="polite">–</div>
+        <div class="counter-label"><span class="dot" aria-hidden="true"></span><span data-i18n="animalsRescued"></span></div>
       </div>
       <p class="model-note" data-i18n="rescueModel"></p>
-      <ul id="rescueList" class="rescue-list"></ul>
+      <div id="rescueList"></div>
+      <div id="rescueDetail" hidden></div>
     </section>
 
-    <!-- ABOUT -->
+    <!-- ===================== ABOUT ===================== -->
     <section id="page-about" class="page" hidden>
-      <h1 data-i18n="aboutTitle"></h1>
-      <p data-i18n="about1"></p>
-      <p data-i18n="about2"></p>
+      <div class="title-row"><span class="title-ico" aria-hidden="true">ℹ️</span><h1 data-i18n="aboutTitle"></h1></div>
+      <div class="card">
+        <p data-i18n="about1"></p>
+        <p data-i18n="about2"></p>
+      </div>
+      <h2 data-i18n="ourMission"></h2>
+      <ul class="ticks">
+        <li data-i18n="obj1"></li><li data-i18n="obj2"></li><li data-i18n="obj3"></li><li data-i18n="obj4"></li>
+      </ul>
       <h2 data-i18n="howWorks"></h2>
       <ol class="flow">
-        <li data-i18n="flow1"></li>
-        <li data-i18n="flow2"></li>
-        <li data-i18n="flow3"></li>
-        <li data-i18n="flow4"></li>
-        <li data-i18n="flow5"></li>
-        <li data-i18n="flow6"></li>
+        <li data-i18n="flow1"></li><li data-i18n="flow2"></li><li data-i18n="flow3"></li>
+        <li data-i18n="flow4"></li><li data-i18n="flow5"></li><li data-i18n="flow6"></li>
       </ol>
+      <h2 data-i18n="collarTitle"></h2>
+      <div class="card collar-card">
+        <div class="collar-art" aria-hidden="true"><span class="collar-band"></span><span class="collar-tag">QR</span></div>
+        <p data-i18n="collarText"></p>
+        <p class="muted" data-i18n="qrNotGps"></p>
+      </div>
       <h2 data-i18n="contact"></h2>
-      <p>📞 <a class="phone-link" href="tel:"><span class="phone-display"></span></a><br>
-         ✉️ <a id="teamEmail" href="mailto:"></a></p>
+      <div class="card contact-card">
+        <a href="tel:" class="emergency-link">📞 <span class="phone-display"></span></a>
+        <a class="public-email">✉️ <span></span></a>
+        <a class="insta-link" target="_blank" rel="noopener">📸 <span class="insta-handle"></span></a>
+        <span>📍 <span data-i18n="areaName"></span></span>
+      </div>
       <button type="button" id="installBtn" class="btn btn-secondary wide" hidden data-i18n="install"></button>
+      <p class="hint" data-i18n="founder"></p>
     </section>
 
-    <!-- THANK YOU -->
+    <!-- ===================== THANK YOU ===================== -->
     <section id="page-done" class="page" hidden>
       <div class="done">
-        <div class="big-icon done-icon" aria-hidden="true">✅</div>
+        <div class="done-burst" aria-hidden="true"><span>🐾</span></div>
         <h1 id="doneTitle"></h1>
         <p id="doneText"></p>
+        <p class="done-id" id="doneId" hidden></p>
+        <p class="done-thanks" id="doneThanks" data-i18n="thanksVoice"></p>
+        <a href="#myreports" class="btn btn-secondary wide" id="doneMyReports" data-i18n="yourReports"></a>
         <a href="#home" class="btn btn-primary wide" data-i18n="backHome"></a>
       </div>
-    </section>
-
-    <!-- ADMIN (not linked from the menu; open #admin) -->
-    <section id="page-admin" class="page" hidden>
-      <h1 data-i18n="adminTitle"></h1>
-      <p data-i18n="adminIntro"></p>
-      <form id="adminForm" novalidate>
-        <label for="aPin" class="lbl" data-i18n="adminPin"></label>
-        <input id="aPin" type="password" required autocomplete="current-password">
-        <label for="aAnimal" class="lbl" data-i18n="adminAnimal"></label>
-        <input id="aAnimal" type="text" required maxlength="60">
-        <label for="aPlace" class="lbl" data-i18n="adminPlace"></label>
-        <input id="aPlace" type="text" maxlength="100">
-        <label for="aDate" class="lbl" data-i18n="adminDate"></label>
-        <input id="aDate" type="date" required>
-        <label for="aNotes" class="lbl" data-i18n="notes"></label>
-        <textarea id="aNotes" rows="2" maxlength="300"></textarea>
-        <p class="field-error" id="adminError" hidden></p>
-        <button type="submit" id="adminSubmit" class="btn btn-primary wide" data-i18n="adminAdd"></button>
-      </form>
     </section>
   </main>
 
   <nav class="bottom-nav" aria-label="Main">
-    <a href="#home" data-nav="home"><span aria-hidden="true">🏠</span><span data-i18n="navHome"></span></a>
-    <a href="#report" data-nav="report"><span aria-hidden="true">🐾</span><span data-i18n="navReport"></span></a>
-    <a href="#volunteer" data-nav="volunteer"><span aria-hidden="true">🙋</span><span data-i18n="navVolunteer"></span></a>
-    <a href="#rescues" data-nav="rescues"><span aria-hidden="true">❤️</span><span data-i18n="navRescues"></span></a>
-    <a href="#about" data-nav="about"><span aria-hidden="true">ℹ️</span><span data-i18n="navAbout"></span></a>
+    <a href="#home" data-nav="home">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>
+      <span data-i18n="navHome"></span></a>
+    <a href="#volunteer" data-nav="volunteer">
+      <svg class="ico" viewBox="0 0 24 24"><path d="M11 17l2 2a1 1 0 1 0 3-3"/><path d="m14 14 2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.9l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="m21 3 1 11h-2"/><path d="M3 3 2 14l6.5 6.5a1 1 0 1 0 3-3"/><path d="M3 4h8"/></svg>
+      <span data-i18n="navVolunteer"></span></a>
+    <a href="#rescues" data-nav="rescues">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1.1 2.7 2.7 0 0 0-2.1-1.8A3.5 3.5 0 0 1 5.5 11 5 5 0 0 1 9 10z"/></svg>
+      <span data-i18n="navRescues"></span></a>
+    <a href="#about" data-nav="about">
+      <svg class="ico" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+      <span data-i18n="navAbout"></span></a>
   </nav>
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

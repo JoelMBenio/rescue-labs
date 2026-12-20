@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Rescue Labs – Admin Dashboard</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#173b59">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body class="admin">
+  <header class="topbar">
+    <a href="./" class="brand" aria-label="Open the public app">
+      <img src="icons/icon-192.png" alt="" width="34" height="34">
+      <span>Rescue Labs <small class="admin-tag">Admin</small></span>
+    </a>
+    <div class="top-actions">
+      <button type="button" id="refreshBtn" class="btn btn-ghost small" hidden>↻ Refresh</button>
+      <button type="button" id="logoutBtn" class="btn btn-ghost small" hidden>Log out</button>
+    </div>
+  </header>
+
+  <!-- LOGIN -->
+  <main id="login" class="login-wrap">
+    <form id="loginForm" class="card login-card" novalidate>
+      <img src="icons/logo-256.png" alt="" width="88" height="88" class="login-logo">
+      <h1>Admin Dashboard</h1>
+      <p class="muted">For the Rescue Labs team only.</p>
+      <label for="pin" class="lbl">Admin PIN</label>
+      <input id="pin" type="password" autocomplete="current-password" required>
+      <p class="field-error" id="loginError" hidden></p>
+      <button type="submit" id="loginBtn" class="btn btn-primary wide big">Log in</button>
+    </form>
+  </main>
+
+  <!-- DASHBOARD -->
+  <div id="app" hidden>
+    <nav class="tabs" id="tabs" aria-label="Sections">
+      <button type="button" data-tab="overview" class="on">📊 Overview</button>
+      <button type="button" data-tab="reports">🚨 Reports <span class="pill" id="pendingPill" hidden></span></button>
+      <button type="button" data-tab="animals">🐾 Animals &amp; QR</button>
+      <button type="button" data-tab="rescues">❤️ Rescues</button>
+      <button type="button" data-tab="volunteers">🤝 Volunteers <span class="pill" id="volPill" hidden></span></button>
+      <button type="button" data-tab="survey">🗺️ Survey</button>
+    </nav>
+    <main class="admin-main">
+      <section id="tab-overview" class="tab">
+        <div class="stats" id="stats"></div>
+        <h2>Map of reports, animals and survey areas</h2>
+        <div class="legend">
+          <span><i class="lg pending"></i>Pending report</span><span><i class="lg progress"></i>In progress</span>
+          <span><i class="lg done"></i>Rescued</span><span><i class="lg animal"></i>Animal last seen</span>
+          <span><i class="lg seg"></i>Survey segment</span>
+        </div>
+        <div id="overviewMap" class="map"></div>
+        <h2>Survey totals</h2>
+        <div class="stats" id="surveyStats"></div>
+      </section>
+
+      <section id="tab-reports" class="tab" hidden>
+        <div class="toolbar">
+          <select id="fStatus"><option value="">All statuses</option></select>
+          <select id="fType"><option value="">All animals</option></select>
+          <select id="fCond"><option value="">All conditions</option></select>
+          <input id="fSearch" type="text" placeholder="Search ID, name, phone, place…">
+        </div>
+        <div id="reportList" class="list"></div>
+      </section>
+
+      <section id="tab-animals" class="tab" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary" id="newAnimal">＋ Register an animal</button>
+          <input id="aSearch" type="text" placeholder="Search ID, name, place…">
+        </div>
+        <p class="muted small-note">Each registered animal gets a unique Animal ID (RLA-0001…) and a QR code for its RL Collar tag. Scanning it opens the public profile, where anyone can report the animal's condition.</p>
+        <div id="animalList" class="grid-cards"></div>
+      </section>
+
+      <section id="tab-rescues" class="tab" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary" id="newRescue">＋ Add rescue record</button>
+          <span class="muted">Rescue counter R = <b id="rescueR">0</b> (every outcome except "Unable to Rescue")</span>
+        </div>
+        <div id="rescueAdminList" class="list"></div>
+      </section>
+
+      <section id="tab-volunteers" class="tab" hidden>
+        <div class="toolbar">
+          <select id="vStatus"><option value="">All statuses</option></select>
+          <input id="vSearch" type="text" placeholder="Search name, area, skill…">
+        </div>
+        <div id="volList" class="list"></div>
+      </section>
+
+      <section id="tab-survey" class="tab" hidden>
+        <div class="toolbar">
+          <button type="button" class="btn btn-primary" id="newSegment">＋ Add segment</button>
+          <span class="muted">Divide the district into segments and record the street-animal survey for each.</span>
+        </div>
+        <div id="surveyMap" class="map"></div>
+        <div id="segmentList" class="list"></div>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="modal">
+    <form method="dialog" class="modal-head">
+      <h2 id="modalTitle"></h2>
+      <button class="x" aria-label="Close">✕</button>
+    </form>
+    <div id="modalBody"></div>
+  </dialog>
+
+  <div id="printArea" aria-hidden="true"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="config.js"></script>
+  <script src="i18n.js"></script>
+  <script src="vendor/qrcode.js"></script>
+  <script src="vendor/leaflet/leaflet.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>
