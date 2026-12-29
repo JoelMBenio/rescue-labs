@@ -51,7 +51,7 @@ People sign in with Google once. Google gives the app their name, email and phot
 ## 3. Hosting (GitHub Pages)
 
 Repository **Settings → Pages → Deploy from a branch → main / (root)**. The app updates about a minute after a change is merged into `main`.
-When you change app files, increase `CACHE` in `sw.js` (for example `rescue-labs-v4`), so phones load the new version.
+When you change app files, raise `VERSION` in `sw.js` and the same `?v=` number on the css/js links in the .html files. Phones then pick up the update by themselves (no clearing needed).
 
 ## 4. Using the admin dashboard
 
