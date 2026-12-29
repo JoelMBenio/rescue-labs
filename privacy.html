@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Privacy policy – Rescue Labs</title>
+  <meta name="description" content="Privacy policy of the Rescue Labs app (Perambalur, Tamil Nadu).">
+  <link rel="icon" href="icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="styles.css">
+  <style>body{padding-bottom:30px}.privacy h3{margin-top:1.2em}</style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="./" class="brand"><span>Rescue Labs</span></a>
+    <div class="lang-toggle" role="group" aria-label="Language">
+      <button type="button" data-lang="en">EN</button>
+      <button type="button" data-lang="ta">தமிழ்</button>
+    </div>
+  </header>
+  <main id="main">
+    <h1 data-i18n="ppTitle"></h1>
+    <div class="card privacy">
+      <h3 data-i18n="ppCollectT"></h3><p data-i18n="ppCollect"></p>
+      <h3 data-i18n="ppUseT"></h3><p data-i18n="ppUse"></p>
+      <h3 data-i18n="ppStoreT"></h3><p data-i18n="ppStore"></p>
+      <h3 data-i18n="ppLocT"></h3><p data-i18n="ppLoc"></p>
+      <h3 data-i18n="ppToolsT"></h3><p data-i18n="ppTools"></p>
+      <h3 data-i18n="ppRightsT"></h3><p data-i18n="ppRights"></p>
+      <p class="muted" data-i18n="ppUpdated"></p>
+    </div>
+    <a class="btn btn-primary wide" href="./" data-i18n="backHome"></a>
+  </main>
+  <script src="i18n.js"></script>
+  <script>
+    (function () {
+      var lang = localStorage.getItem("rl-lang") || ((navigator.language || "").toLowerCase().indexOf("ta") === 0 ? "ta" : "en");
+      function apply() {
+        document.documentElement.lang = lang;
+        document.querySelectorAll("[data-i18n]").forEach(function (el) {
+          var k = el.getAttribute("data-i18n"); el.textContent = (I18N[lang] && I18N[lang][k]) || I18N.en[k] || k;
+        });
+        document.querySelectorAll(".lang-toggle button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
+      }
+      document.querySelectorAll(".lang-toggle button").forEach(function (b) {
+        b.addEventListener("click", function () { lang = b.getAttribute("data-lang"); localStorage.setItem("rl-lang", lang); apply(); });
+      });
+      apply();
+    })();
+  </script>
+</body>
+</html>
