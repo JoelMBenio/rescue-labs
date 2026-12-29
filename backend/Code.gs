@@ -3,7 +3,9 @@
  * ------------------------------------------------------------
  * Free. Runs on the Rescue Labs Google account. It:
  *   - receives injured-animal reports and volunteer registrations from the app,
- *   - keeps every record in one Google Sheet ("Rescue Labs Records"),
+ *   - keeps reports in one Google Sheet ("Rescue Labs - Reports") and volunteer
+ *     registrations in a separate one ("Rescue Labs - Volunteers"),
+ *   - remembers people who signed in to the app (Users tab, with Google sign-in check),
  *   - saves photos in a Google Drive folder ("Rescue Labs Photos"),
  *   - emails the team (Gmail) and sends a thank-you email to the person,
  *   - keeps the RL Collar animal register (Animal ID + QR) and medical history,
@@ -15,14 +17,16 @@
  * After changing this file: Deploy > Manage deployments > Edit > Version: New version > Deploy.
  */
 
-var TEAM_EMAIL = "joelforrescuelabs@gmail.com";   // gets every new report / volunteer
+// Who gets every new report / volunteer email. Leave "" to use the Google account that runs this script
+// (rescuelabs.help@gmail.com). Several addresses: "a@gmail.com,b@gmail.com".
+var TEAM_EMAIL = "";
 var PUBLIC_EMAIL = "rescuelabs.help@gmail.com";   // shown to the public, reply-to on thank-you emails
 var TEAM_PHONE = "99443 59249";
 var APP_URL = "https://joelmbenio.github.io/rescue-labs/";
 var TZ = "Asia/Kolkata";
 var MAX_PHOTO_CHARS = 8 * 1024 * 1024; // about 6 MB photo
 
-// Report statuses (same as the Base44 edition)
+// Report statuses
 var REPORT_STATUSES = ["Pending", "In Progress", "Successfully Rescued", "Unable to Rescue"];
 // Rescue outcomes. Every outcome except "Unable to Rescue" counts in the rescue counter.
 var NOT_COUNTED_OUTCOME = "Unable to Rescue";
@@ -62,6 +66,10 @@ var SCHEMA = {
     ["area", "Area"], ["help", "Can help with"], ["availability", "Availability"], ["vehicle", "Has vehicle"],
     ["about", "About"], ["lang", "Language"], ["status", "Status"], ["notes", "Team notes"]
   ],
+  Users: [
+    ["email", "Email"], ["name", "Name"], ["phone", "Phone"], ["dob", "Date of birth"],
+    ["google", "Google sign-in checked"], ["firstSeen", "First signed in"], ["lastSeen", "Last signed in"]
+  ],
   Segments: [
     ["id", "Segment ID"], ["name", "Name"], ["description", "Description"], ["lat", "Centre lat"],
     ["lng", "Centre lng"], ["radius", "Radius (m)"], ["surveyDate", "Survey date"], ["surveyStatus", "Survey status"],
@@ -71,36 +79,46 @@ var SCHEMA = {
 };
 
 // ===== Run this ONCE from the editor (select "setup" and press Run). Safe to run again. =====
+// Volunteers live in their own spreadsheet; every other tab is in the Reports spreadsheet.
+var FILES = {
+  SHEET_ID: { title: "Rescue Labs - Reports", tabs: ["Reports", "Rescues", "Animals", "Medical", "Users", "Segments"] },
+  VOL_SHEET_ID: { title: "Rescue Labs - Volunteers", tabs: ["Volunteers"] }
+};
+function fileKeyFor(tab) { return tab === "Volunteers" ? "VOL_SHEET_ID" : "SHEET_ID"; }
+
 function setup() {
   var props = PropertiesService.getScriptProperties();
-  var ss;
-  if (props.getProperty("SHEET_ID")) {
-    ss = SpreadsheetApp.openById(props.getProperty("SHEET_ID"));
-  } else {
-    ss = SpreadsheetApp.create("Rescue Labs Records");
-    props.setProperty("SHEET_ID", ss.getId());
-  }
   var stamp = Utilities.formatDate(new Date(), TZ, "yyyy-MM-dd");
-  Object.keys(SCHEMA).forEach(function (name) {
-    var headers = SCHEMA[name].map(function (f) { return f[1]; });
-    var sh = ss.getSheetByName(name);
-    if (sh && sh.getLastRow() > 0) {
-      var have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
-      if (have.slice(0, headers.length).join("|") !== headers.join("|")) {
-        // Older layout (from the first version). Keep it, renamed, and start a fresh sheet.
-        sh.setName(name + " (old " + stamp + ")");
-        sh = null;
+  Object.keys(FILES).forEach(function (key) {
+    var ss;
+    if (props.getProperty(key)) {
+      ss = SpreadsheetApp.openById(props.getProperty(key));
+    } else {
+      ss = SpreadsheetApp.create(FILES[key].title);
+      props.setProperty(key, ss.getId());
+    }
+    FILES[key].tabs.forEach(function (name) {
+      var headers = SCHEMA[name].map(function (f) { return f[1]; });
+      var sh = ss.getSheetByName(name);
+      if (sh && sh.getLastRow() > 0) {
+        var have = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0].map(String);
+        if (have.slice(0, headers.length).join("|") !== headers.join("|")) {
+          // Older layout. Keep it, renamed, and start a fresh sheet.
+          sh.setName(name + " (old " + stamp + ")");
+          sh = null;
+        }
       }
-    }
-    if (!sh) sh = ss.insertSheet(name);
-    if (sh.getLastRow() === 0) {
-      sh.appendRow(headers);
-      sh.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#d1fae5");
-      sh.setFrozenRows(1);
-    }
+      if (!sh) sh = ss.insertSheet(name);
+      if (sh.getLastRow() === 0) {
+        sh.appendRow(headers);
+        sh.getRange(1, 1, 1, headers.length).setFontWeight("bold").setBackground("#d1fae5");
+        sh.setFrozenRows(1);
+      }
+    });
+    var blank = ss.getSheetByName("Sheet1");
+    if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
+    Logger.log(FILES[key].title + ": " + ss.getUrl());
   });
-  var blank = ss.getSheetByName("Sheet1");
-  if (blank && ss.getSheets().length > 1) ss.deleteSheet(blank);
 
   if (!props.getProperty("FOLDER_ID")) {
     props.setProperty("FOLDER_ID", DriveApp.createFolder("Rescue Labs Photos").getId());
@@ -108,10 +126,11 @@ function setup() {
   if (!props.getProperty("ADMIN_PIN")) {
     props.setProperty("ADMIN_PIN", "rl-" + Math.floor(100000 + Math.random() * 900000));
   }
-  // Ask for Gmail permission now, so the first real report does not fail.
+  // Ask for Gmail and web permissions now, so the first real report does not fail.
   MailApp.getRemainingDailyQuota();
+  UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=x", { muteHttpExceptions: true });
 
-  Logger.log("Records sheet: " + ss.getUrl());
+  Logger.log("Team emails go to: " + teamEmail());
   Logger.log("Photos folder: " + DriveApp.getFolderById(props.getProperty("FOLDER_ID")).getUrl());
   Logger.log("Admin PIN: " + props.getProperty("ADMIN_PIN") +
              "  (change it in Project Settings > Script properties > ADMIN_PIN)");
@@ -125,7 +144,7 @@ function doGet(e) {
     if (p.action === "rescues") return json(publicRescues());
     if (p.action === "animal") return json(publicAnimal(p.id));
     if (p.action === "myreports") return json(myReports(p.ids));
-    return json({ ok: true, app: "Rescue Labs backend", version: 2 });
+    return json({ ok: true, app: "Rescue Labs backend", version: 3 });
   } catch (err) {
     console.error(err);
     return json({ ok: false, error: String(err.message || err) });
@@ -140,6 +159,7 @@ function doPost(e) {
     lock.waitLock(25000);
     if (data.type === "report") return json(handleReport(data));
     if (data.type === "volunteer") return json(handleVolunteer(data));
+    if (data.type === "signin") return json(handleSignin(data));
     if (data.type === "admin") return json(handleAdmin(data));
     return json({ ok: false, error: "UNKNOWN_TYPE" });
   } catch (err) {
@@ -215,10 +235,17 @@ function handleReport(d) {
     (animal ? " · <a href='" + APP_URL + "#animal/" + animal.id + "'>Animal profile</a>" : "") + "</p>" +
     (photo ? "<p><img src='cid:animal' style='max-width:100%;border-radius:8px'></p>" : "");
   var mail = {
-    to: TEAM_EMAIL, replyTo: email, name: "Rescue Labs App", htmlBody: html,
+    to: teamEmail(), replyTo: email, name: "Rescue Labs App", htmlBody: html,
     subject: "🐾 New report " + id + " – " + (animalType || "Animal") + " – " + (landmark || address.split(",")[0] || (lat.toFixed(4) + ", " + lng.toFixed(4)))
   };
   if (photo) mail.inlineImages = { animal: photo.blob };
+  else if (animal && animal.photoId) {
+    // RL Collar report without a new photo: show the animal's registered photo.
+    try {
+      mail.inlineImages = { animal: DriveApp.getFileById(animal.photoId).getBlob() };
+      mail.htmlBody += "<p><small>Registered photo of " + esc(animal.id) + ":</small><br><img src='cid:animal' style='max-width:100%;border-radius:8px'></p>";
+    } catch (e) { console.warn(e); }
+  }
   safeMail(mail);
 
   // Thank-you email to the reporter
@@ -241,6 +268,39 @@ function handleReport(d) {
 }
 
 // ---------------------------------------------------------------
+// Sign in: the app signs people in with Google once, then asks for phone and date of birth.
+// Google sends a signed "ID token"; Google's tokeninfo service checks it, so nobody can fake an email.
+// Set GOOGLE_CLIENT_ID in Script properties (the same Client ID as in the app's config.js).
+// ---------------------------------------------------------------
+function checkGoogleToken(token) {
+  if (!token) return null;
+  var res = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(token), { muteHttpExceptions: true });
+  if (res.getResponseCode() !== 200) return null;
+  var info = JSON.parse(res.getContentText());
+  var want = PropertiesService.getScriptProperties().getProperty("GOOGLE_CLIENT_ID");
+  if (want && info.aud !== want) return null;
+  if (String(info.email_verified) !== "true") return null;
+  return info;
+}
+function handleSignin(d) {
+  var name = clean(d.name, 80), email = clean(d.email, 120).toLowerCase(), phone = clean(d.phone, 15), dob = clean(d.dob, 10);
+  var google = "No";
+  if (d.idToken) {
+    var info = checkGoogleToken(d.idToken);
+    if (!info) throw new Error("GOOGLE_CHECK_FAILED");
+    email = String(info.email).toLowerCase();
+    name = name || clean(info.name, 80);
+    google = "Yes";
+  }
+  if (!name || !isEmail(email) || !phone) throw new Error("Missing name, email or phone");
+  var now = new Date();
+  var row = { email: email, name: name, phone: "'" + phone, dob: dob, google: google, lastSeen: now };
+  if (findBy("Users", "email", email)) update("Users", "email", email, row);
+  else { row.firstSeen = now; append("Users", row); }
+  return { ok: true, email: email, name: name };
+}
+
+// ---------------------------------------------------------------
 // Volunteer registration
 // ---------------------------------------------------------------
 function handleVolunteer(d) {
@@ -254,7 +314,7 @@ function handleVolunteer(d) {
   append("Volunteers", v);
 
   safeMail({
-    to: TEAM_EMAIL, replyTo: email, name: "Rescue Labs App",
+    to: teamEmail(), replyTo: email, name: "Rescue Labs App",
     subject: "🙋 New " + v.role.toLowerCase() + " registration: " + name + " (" + area + ") – please review",
     htmlBody: "<h2 style='color:#1f8a52'>🙋 New registration – approve it in the admin dashboard</h2>" +
       table([["Volunteer ID", v.id], ["Joining as", v.role], ["Name", name], ["Phone", phone], ["Email", email], ["Area", area],
@@ -489,13 +549,16 @@ function checkPin(pin) {
 }
 
 // ===== Sheet helpers (columns are found by their header, so the order can change) =====
-function book() {
-  var id = PropertiesService.getScriptProperties().getProperty("SHEET_ID");
+var _books = {};
+function book(key) {
+  key = key || "SHEET_ID";
+  if (_books[key]) return _books[key];
+  var id = PropertiesService.getScriptProperties().getProperty(key);
   if (!id) throw new Error("Backend not set up. Run setup() first.");
-  return SpreadsheetApp.openById(id);
+  return (_books[key] = SpreadsheetApp.openById(id));
 }
 function sheet(name) {
-  var sh = book().getSheetByName(name);
+  var sh = book(fileKeyFor(name)).getSheetByName(name);
   if (!sh) throw new Error("Sheet " + name + " missing. Run setup() again.");
   return sh;
 }
@@ -569,6 +632,9 @@ function savePhoto(dataUrl, baseName) {
   return { id: file.getId(), url: file.getUrl(), blob: blob };
 }
 function photoUrl(id) { return id ? "https://drive.google.com/thumbnail?id=" + id + "&sz=w800" : ""; }
+function teamEmail() {
+  return TEAM_EMAIL || PropertiesService.getScriptProperties().getProperty("TEAM_EMAIL") || Session.getEffectiveUser().getEmail();
+}
 function safeMail(opts) {
   try { MailApp.sendEmail(opts); } catch (e) { console.error("Email failed: " + e); }
 }

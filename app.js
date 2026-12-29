@@ -4,7 +4,7 @@
 
   var CFG = window.RESCUE_LABS_CONFIG;
   var L = window.RL_LISTS;
-  var PAGES = ["home", "report", "animal", "myreports", "volunteer", "rescues", "about", "done"];
+  var PAGES = ["home", "signin", "profile", "report", "animal", "myreports", "volunteer", "rescues", "about", "done"];
   var $ = function (id) { return document.getElementById(id); };
   var qsa = function (sel) { return Array.prototype.slice.call(document.querySelectorAll(sel)); };
 
@@ -71,7 +71,7 @@
   // ---------- Contact details from config ----------
   qsa(".phone-display").forEach(function (el) { el.textContent = CFG.EMERGENCY_PHONE_DISPLAY; });
   qsa(".emergency-link").forEach(function (el) { el.href = "tel:" + CFG.EMERGENCY_PHONE; });
-  qsa(".insta-link").forEach(function (el) { el.href = CFG.INSTAGRAM_URL; });
+  qsa(".insta-link").forEach(function (el) { if (CFG.INSTAGRAM_URL) el.href = CFG.INSTAGRAM_URL; else el.hidden = true; });
   qsa(".insta-handle").forEach(function (el) { el.textContent = CFG.INSTAGRAM_HANDLE; });
   qsa(".public-email").forEach(function (el) { el.href = "mailto:" + CFG.PUBLIC_EMAIL; el.lastElementChild.textContent = CFG.PUBLIC_EMAIL; });
   $("devNotice").hidden = !CFG.SHOW_DEV_NOTICE;
@@ -86,15 +86,25 @@
     var parts = (location.hash || "#home").slice(1).split("/");
     var name = parts[0], arg = decodeURIComponent(parts.slice(1).join("/") || "");
     if (PAGES.indexOf(name) < 0) name = "home";
+    // Everyone signs in once. Emergency call, About and an RL Collar profile work without it.
+    if (!me() && ["signin", "about", "animal"].indexOf(name) < 0) {
+      afterSignin = location.hash && name !== "home" ? location.hash : "#home";
+      name = "signin";
+    }
+    if (name === "signin" && me() && !editingProfile) name = "home";
     if (name === "done" && !doneShown) name = "home";
     current = { page: name, arg: arg };
     PAGES.forEach(function (p) { $("page-" + p).hidden = p !== name; });
-    var navKey = name === "report" || name === "animal" || name === "myreports" || name === "done" ? "home" : name;
+    var navKey = ["report", "animal", "myreports", "done", "signin", "profile"].indexOf(name) >= 0 ? "home" : name;
     qsa(".bottom-nav a").forEach(function (a) { a.classList.toggle("active", a.getAttribute("data-nav") === navKey); });
     window.scrollTo(0, 0);
     if (name !== "report") stopScanner();
     if (name === "home") loadStats();
     if (name === "report") startReport(arg);
+    if (name === "signin") startSignin();
+    if (name === "profile") renderProfile();
+    if (name === "volunteer") renderVolWho();
+    if (name !== "signin") editingProfile = false;
     if (name === "animal") loadAnimal(arg);
     if (name === "myreports") loadMyReports();
     if (name === "rescues") loadRescues(arg);
@@ -105,6 +115,7 @@
     if (current.page === "myreports" && myReportsData) renderMyReports(myReportsData);
     if (current.page === "rescues" && rescuesData) renderRescues(rescuesData, current.arg);
     if (current.page === "report") showStep(state.step, true);
+    if (current.page === "signin") showSigninStep($("signinStep2").hidden ? 1 : 2);
   }
   window.addEventListener("hashchange", route);
 
@@ -190,12 +201,11 @@
     $("rDesc").value = ""; $("landmark").value = ""; $("typeOther").value = ""; $("typeOther").hidden = true;
     $("locResult").hidden = true; $("manualId").value = "";
     ["photoError", "detailsError", "locError", "contactError", "scanError"].forEach(function (id) { showError(id, ""); });
-    var me = store("rl-me") || {};
-    $("rName").value = me.name || ""; $("rPhone").value = me.phone || ""; $("rEmail").value = me.email || "";
     renderChips();
   }
-  var FLOW_PHOTO = ["method", "photo", "details", "location", "contact"];
-  var FLOW_QR = ["method", "scan", "photo", "details", "location", "contact"];
+  // Without collar: photo -> injury -> live location -> send.  With RL Collar: scan -> injury -> live location -> send.
+  var FLOW_PHOTO = ["method", "photo", "details", "location"];
+  var FLOW_QR = ["method", "scan", "details", "location"];
 
   function startReport(arg) {
     resetReport();
@@ -219,7 +229,11 @@
       $("photoHelp").textContent = state.animal ? t("photoOptional") : t("photoHelp");
       renderAnimalBanner();
     }
-    if (step === "contact") renderSummary();
+    if (step === "details") {
+      $("typeBox").hidden = !!state.animal;
+      renderAnimalBanner("animalBanner2");
+    }
+    if (step === "location") renderSummary();
     if (step !== "scan") stopScanner();
     if (!quiet) window.scrollTo(0, 0);
   }
@@ -342,13 +356,13 @@
         ? res.animal.animalType : (res.animal.animalType ? "Other" : "");
       if (state.type === "Other") { $("typeOther").value = res.animal.animalType; $("typeOther").hidden = false; }
       renderChips();
-      showStep("photo");
+      showStep("details");
     }).catch(function (err) {
       showError("scanError", err.code === "ANIMAL_NOT_FOUND" ? t("errAnimalNotFound") : err.message);
     }).then(function () { $("manualGo").disabled = false; });
   }
-  function renderAnimalBanner() {
-    var b = $("animalBanner"), a = state.animal;
+  function renderAnimalBanner(boxId) {
+    var b = $(boxId || "animalBanner"), a = state.animal;
     b.hidden = !a;
     if (!a) return;
     b.innerHTML = "";
@@ -398,6 +412,7 @@
     $("locText").textContent = loc.lat.toFixed(6) + ", " + loc.lng.toFixed(6) + " (" + t("locAccuracy", { m: Math.round(loc.accuracy) }) + ")";
     $("locMap").href = "https://www.google.com/maps?q=" + loc.lat + "," + loc.lng;
     $("locResult").hidden = false;
+    if (state.step === "location") renderSummary();
   }
   $("locBtn").addEventListener("click", function () {
     var btn = $("locBtn");
@@ -435,13 +450,11 @@
   }
 
   $("reportSubmit").addEventListener("click", function () {
-    var name = $("rName").value.trim(), email = $("rEmail").value.trim();
-    var phone = cleanPhone($("rPhone").value);
+    var p = me();
     showError("contactError", "");
-    if (!name || !email || !$("rPhone").value.trim()) return showError("contactError", t("errRequired"));
-    if (!phone) return showError("contactError", t("errPhone"));
-    if (!validEmail(email)) return showError("contactError", t("errEmail"));
-    store("rl-me", { name: name, phone: phone, email: email });
+    if (!p) { location.hash = "#signin"; return; }
+    if (!state.loc) return showError("contactError", t("errLocation"));
+    var name = p.name, email = p.email, phone = p.phone;
 
     var btn = $("reportSubmit");
     busy(btn, true, "submitReport");
@@ -558,6 +571,8 @@
   // =====================================================================
   $("volForm").addEventListener("submit", function (e) {
     e.preventDefault();
+    var p = me();
+    if (p) { $("vName").value = p.name; $("vEmail").value = p.email; $("vPhone").value = p.phone; }
     var name = $("vName").value.trim(), email = $("vEmail").value.trim(), area = $("vArea").value.trim();
     var phone = cleanPhone($("vPhone").value);
     showError("volError", "");
@@ -571,7 +586,7 @@
       help: vol.help.join(", "), availability: vol.availability.join(", "), vehicle: vol.vehicle,
       message: $("vMsg").value.trim()
     }).then(function () {
-      $("volForm").reset(); vol = { role: "Volunteer", help: [], availability: [], vehicle: "" }; renderChips();
+      $("volForm").reset(); renderVolWho(); vol = { role: "Volunteer", help: [], availability: [], vehicle: "" }; renderChips();
       showDone("volDoneTitle", "volDoneText");
     }).catch(function (err) { showError("volError", err.message); })
       .then(function () { busy(btn, false, "submitVol"); });
@@ -630,6 +645,136 @@
     d.appendChild(card);
   }
 
+  // =====================================================================
+  //  SIGN IN (once) + PROFILE
+  //  Google sign-in gives name and email. Google does not share phone or date of birth,
+  //  so the app asks for those once and remembers them on this phone.
+  // =====================================================================
+  var afterSignin = "#home", editingProfile = false, pending = null, gsiLoaded = false;
+  function me() {
+    var p = store("rl-profile");
+    return p && p.name && p.email && p.phone ? p : null;
+  }
+  function initials(name) {
+    var w = String(name || "").trim().split(/\s+/).filter(Boolean);
+    return ((w[0] || "")[0] || "").toUpperCase() + ((w[1] || "")[0] || "").toUpperCase();
+  }
+  function paintAvatar(el, p) {
+    el.innerHTML = "";
+    if (p && p.picture) el.appendChild(h("img", { src: p.picture, alt: "", referrerpolicy: "no-referrer" }));
+    else el.appendChild(h("span", { text: p ? initials(p.name) || "🙂" : "🙂" }));
+  }
+  function renderAvatar() { paintAvatar($("avatarBtn"), me()); }
+  function whoBox(el, p) {
+    el.innerHTML = "";
+    var av = h("div", { cls: "avatar" }); paintAvatar(av, p);
+    el.appendChild(av);
+    el.appendChild(h("div", {}, [h("b", { text: p.name }), h("small", { text: [p.email, p.phone].filter(Boolean).join(" · ") })]));
+  }
+  // Reads the name, email and photo inside Google's sign-in token (UTF-8 safe for Tamil names).
+  function readGoogleToken(jwt) {
+    var b = jwt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    var bin = atob(b + "===".slice((b.length + 3) % 4));
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+  function loadGsi(cb) {
+    if (window.google && google.accounts && google.accounts.id) return cb();
+    if (gsiLoaded) return;
+    gsiLoaded = true;
+    var sc = document.createElement("script");
+    sc.src = "https://accounts.google.com/gsi/client"; sc.async = true;
+    sc.onload = cb;
+    sc.onerror = function () { gsiLoaded = false; showError("signinError", t("errNetwork")); };
+    document.head.appendChild(sc);
+  }
+  function startSignin() {
+    showError("signinError", "");
+    var p = editingProfile ? me() : null;
+    pending = p ? { name: p.name, email: p.email, picture: p.picture || "", idToken: "" } : null;
+    showSigninStep(pending ? 2 : 1);
+    if (p) { $("sPhone").value = p.phone || ""; $("sDob").value = p.dob || ""; }
+    if (!pending && CFG.GOOGLE_CLIENT_ID) {
+      $("gsiBox").hidden = false; $("manualSignin").hidden = true; $("signinGo").hidden = true;
+      loadGsi(function () {
+        google.accounts.id.initialize({ client_id: CFG.GOOGLE_CLIENT_ID, callback: onGoogle, auto_select: false });
+        $("gsiBtn").innerHTML = "";
+        google.accounts.id.renderButton($("gsiBtn"), {
+          theme: "outline", size: "large", shape: "pill", text: "signin_with",
+          width: Math.min(320, $("gsiBox").clientWidth || 300), locale: lang === "ta" ? "ta" : "en"
+        });
+      });
+    } else if (!pending) {
+      // No Google Client ID yet: type name and email instead.
+      $("gsiBox").hidden = true; $("manualSignin").hidden = false; $("signinGo").hidden = false;
+    }
+  }
+  function showSigninStep(n) {
+    $("signinStep1").hidden = n !== 1; $("signinStep2").hidden = n !== 2;
+    $("signinGo").hidden = n === 1 && !!CFG.GOOGLE_CLIENT_ID;
+    $("signinGo").textContent = t(n === 2 ? "saveContinue" : "continue");
+    if (n === 2 && pending) whoBox($("signinWho"), pending);
+  }
+  function onGoogle(resp) {
+    try {
+      var info = readGoogleToken(resp.credential);
+      pending = { name: info.name || "", email: info.email || "", picture: info.picture || "", idToken: resp.credential };
+      showError("signinError", "");
+      showSigninStep(2);
+      $("sPhone").focus();
+    } catch (e) { showError("signinError", t("errSignin")); }
+  }
+  $("signinGo").addEventListener("click", function () {
+    showError("signinError", "");
+    if (!pending) {
+      var n = $("sName").value.trim(), em = $("sEmail").value.trim();
+      if (!n || !em) return showError("signinError", t("errRequired"));
+      if (!validEmail(em)) return showError("signinError", t("errEmail"));
+      pending = { name: n, email: em, picture: "", idToken: "" };
+      return showSigninStep(2);
+    }
+    var phone = cleanPhone($("sPhone").value), dob = $("sDob").value;
+    if (!$("sPhone").value.trim() || !dob) return showError("signinError", t("errRequired"));
+    if (!phone) return showError("signinError", t("errPhone"));
+    if (dob > new Date().toISOString().slice(0, 10)) return showError("signinError", t("errDob"));
+    var btn = $("signinGo");
+    busy(btn, true, "saveContinue");
+    post({ type: "signin", idToken: pending.idToken, name: pending.name, email: pending.email, phone: phone, dob: dob })
+      .then(function (res) {
+        store("rl-profile", { name: res.name || pending.name, email: res.email || pending.email, picture: pending.picture,
+          phone: phone, dob: dob, google: !!pending.idToken });
+        pending = null; editingProfile = false;
+        renderAvatar();
+        location.hash = afterSignin && afterSignin !== "#signin" ? afterSignin : "#home";
+        afterSignin = "#home";
+      })
+      .catch(function (err) { showError("signinError", err.message === "GOOGLE_CHECK_FAILED" ? t("errSignin") : err.message); })
+      .then(function () { busy(btn, false, "saveContinue"); });
+  });
+  function renderProfile() {
+    var p = me(); if (!p) return;
+    paintAvatar($("profAvatar"), p);
+    $("profName").textContent = p.name;
+    $("profEmail").textContent = p.email;
+    var f = $("profFacts"); f.innerHTML = "";
+    [[t("phone"), p.phone], [t("dob"), p.dob ? fmtDate(p.dob) : ""]].forEach(function (x) {
+      if (x[1]) f.appendChild(h("div", {}, [h("dt", { text: x[0] }), h("dd", { text: x[1] })]));
+    });
+  }
+  $("profEdit").addEventListener("click", function () { editingProfile = true; afterSignin = "#profile"; location.hash = "#signin"; });
+  $("profOut").addEventListener("click", function () {
+    localStorage.removeItem("rl-profile");
+    try { if (window.google && google.accounts) google.accounts.id.disableAutoSelect(); } catch (e) {}
+    renderAvatar();
+    location.hash = "#signin";
+  });
+  function renderVolWho() {
+    var p = me();
+    $("volContact").hidden = !!p; $("volWho").hidden = !p;
+    if (p) whoBox($("volWho"), p);
+  }
+
   // ---------- Offline notice ----------
   function updateOnline() { $("offlineBar").hidden = navigator.onLine; }
   window.addEventListener("online", updateOnline);
@@ -649,6 +794,8 @@
   }
 
   // ---------- Start ----------
+  // Old versions kept the reporter's details under "rl-me"; nothing to move, people sign in once.
+  renderAvatar();
   resetReport();
   applyLanguage();
   updateOnline();
