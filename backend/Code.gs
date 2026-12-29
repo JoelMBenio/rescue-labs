@@ -26,7 +26,7 @@ var APP_URL = "https://joelmbenio.github.io/rescue-labs/";
 var TZ = "Asia/Kolkata";
 var MAX_PHOTO_CHARS = 8 * 1024 * 1024; // about 6 MB photo
 
-// Report statuses (same as the Base44 edition)
+// Report statuses
 var REPORT_STATUSES = ["Pending", "In Progress", "Successfully Rescued", "Unable to Rescue"];
 // Rescue outcomes. Every outcome except "Unable to Rescue" counts in the rescue counter.
 var NOT_COUNTED_OUTCOME = "Unable to Rescue";

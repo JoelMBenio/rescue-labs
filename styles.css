@@ -1,4 +1,4 @@
-/* Rescue Labs – look based on the Base44 edition (green + navy, white cards) */
+/* Rescue Labs – green + navy, white cards */
 :root {
   --brand: #2a9d61;
   --brand-dark: #1f7a4b;
@@ -269,7 +269,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--brand); outline:
   padding: 14px 16px; border-radius: 14px; text-align: center; font-weight: 600;
 }
 
-/* ---------- v3: Base44 header, profile circle, sign-in ---------- */
+/* ---------- header profile circle, sign-in ---------- */
 .top-right { display: flex; align-items: center; gap: 10px; }
 .avatar {
   display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%;
@@ -292,3 +292,6 @@ input:focus, textarea:focus, select:focus { border-color: var(--brand); outline:
 .profile-head h1 { margin-bottom: 0; }
 input[type="date"] { min-height: 52px; }
 .btn-navy { margin-top: 10px; }
+.privacy summary { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 1.05rem; padding: 4px 0; }
+.privacy h3 { font-size: .98rem; margin: 1em 0 .2em; }
+.privacy p { margin: 0 0 .4em; font-size: .95rem; color: #334155; }
