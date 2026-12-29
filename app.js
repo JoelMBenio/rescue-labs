@@ -790,7 +790,14 @@
     installEvent.prompt(); installEvent = null; $("installBtn").hidden = true;
   });
   if ("serviceWorker" in navigator && location.protocol === "https:") {
-    window.addEventListener("load", function () { navigator.serviceWorker.register("sw.js"); });
+    // Check for a new version on every start; when one takes over, reload once so the screen shows it.
+    var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", function () {
+      if (hadController && !reloaded) { reloaded = true; location.reload(); }
+    });
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) { reg.update(); }).catch(function () {});
+    });
   }
 
   // ---------- Start ----------

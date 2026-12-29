@@ -1,14 +1,21 @@
 // Service worker: keeps the app working (and the Emergency Call button usable) without internet.
-// When you change any app file, increase the version number below so phones pick up the update.
-var CACHE = "rescue-labs-v8";
+// Updates reach phones by themselves: app files are always fetched fresh from the network
+// (bypassing the browser cache) and the saved copy is used only when the phone is offline.
+// When you change app files, also raise the ?v= number on the css/js links in the .html files
+// and the VERSION below (both the same number).
+var VERSION = "9";
+var CACHE = "rescue-labs-v" + VERSION;
 var FILES = [
-  "privacy.html",
-  "./", "index.html", "styles.css", "config.js", "i18n.js", "app.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo-256.png", "icons/logo-clear.png"
+  "./", "index.html", "privacy.html", "manifest.webmanifest",
+  "styles.css?v=" + VERSION, "config.js?v=" + VERSION, "i18n.js?v=" + VERSION, "app.js?v=" + VERSION,
+  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo-clear.png?v=" + VERSION
 ];
 
 self.addEventListener("install", function (e) {
-  e.waitUntil(caches.open(CACHE).then(function (c) { return c.addAll(FILES); }).then(function () { return self.skipWaiting(); }));
+  e.waitUntil(caches.open(CACHE).then(function (c) {
+    // cache: "reload" = skip the browser's own HTTP cache, so old files are never saved again.
+    return c.addAll(FILES.map(function (f) { return new Request(f, { cache: "reload" }); }));
+  }).then(function () { return self.skipWaiting(); }));
 });
 
 self.addEventListener("activate", function (e) {
@@ -17,18 +24,23 @@ self.addEventListener("activate", function (e) {
   }).then(function () { return self.clients.claim(); }));
 });
 
-// App files: network first (so updates arrive), cache as fallback when offline.
-// Backend, maps and other sites are never cached.
+// App files: always from the network (no browser cache), saved copy only when offline.
+// Backend, maps and other sites are never touched.
 self.addEventListener("fetch", function (e) {
-  var url = new URL(e.request.url);
-  if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  var req = e.request;
+  var url = new URL(req.url);
+  if (req.method !== "GET" || url.origin !== location.origin) return;
   e.respondWith(
-    fetch(e.request).then(function (res) {
-      var copy = res.clone();
-      caches.open(CACHE).then(function (c) { c.put(e.request, copy); });
+    fetch(req.url, { cache: "no-store", credentials: "same-origin" }).then(function (res) {
+      if (res.ok) {
+        var copy = res.clone();
+        caches.open(CACHE).then(function (c) { c.put(req, copy); });
+      }
       return res;
     }).catch(function () {
-      return caches.match(e.request).then(function (r) { return r || caches.match("index.html"); });
+      return caches.match(req, { ignoreSearch: req.mode === "navigate" }).then(function (r) {
+        return r || caches.match("index.html");
+      });
     })
   );
 });
