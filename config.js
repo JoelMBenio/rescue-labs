@@ -19,7 +19,7 @@ window.RESCUE_LABS_CONFIG = {
 
   // Google sign-in "Client ID" (see SETUP.md, step 2a). It looks like 1234-abcd.apps.googleusercontent.com
   // Leave "" and people type their name and email instead of signing in with Google.
-  GOOGLE_CLIENT_ID: "",
+  GOOGLE_CLIENT_ID: "231314399002-csif0lq80am8r8jj9eu5vhlnbpksc88g.apps.googleusercontent.com",
 
   // Official Instagram page. Leave "" to hide the Instagram link (the account is switched off for now).
   INSTAGRAM_URL: "",
