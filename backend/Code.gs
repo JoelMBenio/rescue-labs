@@ -331,6 +331,27 @@ function handleVolunteer(d) {
   return { ok: true, id: v.id };
 }
 
+function sendApprovalEmail(v) {
+  var ta = String(v.lang) === "Tamil";
+  var role = String(v.role || "Volunteer");
+  var roleTa = { "Volunteer": "தன்னார்வலர்", "Veterinary doctor": "கால்நடை மருத்துவர்", "Animal rescuer": "விலங்கு மீட்பாளர்" }[role] || role;
+  safeMail({
+    to: String(v.email), replyTo: PUBLIC_EMAIL, name: "Rescue Labs",
+    subject: ta ? "Rescue Labs – உங்கள் பதிவு அங்கீகரிக்கப்பட்டது 🐾" : "Rescue Labs – your registration is approved 🐾",
+    htmlBody: ta
+      ? "<p>வணக்கம் " + esc(v.name) + ",</p><p>மகிழ்ச்சியான செய்தி! Rescue Labs-இல் <b>" + esc(roleTa) +
+        "</b> ஆக உங்கள் பதிவு அங்கீகரிக்கப்பட்டது. குழுவில் உங்களை வரவேற்கிறோம்.</p>" +
+        "<p>உங்கள் பகுதியில் (" + esc(v.area) + ") உதவி தேவைப்படும்போது எங்கள் குழு உங்களைத் தொடர்பு கொள்ளும்.</p>" +
+        "<p>கேள்விகள் இருந்தால் இந்த மின்னஞ்சலுக்குப் பதில் அனுப்புங்கள் அல்லது அழைக்கவும்: <b>" + TEAM_PHONE + "</b></p>" +
+        "<p>🐾 வாயில்லா ஜீவன்களின் குரலாக இருப்பதற்கு நன்றி.<br>– Rescue Labs, பெரம்பலூர்</p>"
+      : "<p>Hello " + esc(v.name) + ",</p><p>Good news! Your registration with Rescue Labs as a <b>" + esc(role.toLowerCase()) +
+        "</b> has been approved. Welcome to the team.</p>" +
+        "<p>Our team will contact you when help is needed in your area (" + esc(v.area) + ").</p>" +
+        "<p>If you have any questions, reply to this email or call <b>" + TEAM_PHONE + "</b>.</p>" +
+        "<p>🐾 Thank you for being the voice of the voiceless.<br>– Rescue Labs, Perambalur</p>"
+  });
+}
+
 // ---------------------------------------------------------------
 // Public data
 // ---------------------------------------------------------------
@@ -508,8 +529,17 @@ function handleAdmin(d) {
   if (op === "deleteRescue") { remove("Rescues", "no", Number(d.no)); return { ok: true, rescued: rescueCount() }; }
 
   if (op === "updateVolunteer") {
-    update("Volunteers", "id", d.id, { status: clean(d.status, 30), notes: clean(d.notes, 600) });
-    return { ok: true };
+    var before = findBy("Volunteers", "id", d.id);
+    if (!before) throw new Error("Volunteer not found");
+    var newStatus = clean(d.status, 30);
+    update("Volunteers", "id", d.id, { status: newStatus, notes: clean(d.notes, 600) });
+    // When a volunteer is approved (for the first time), tell them by email.
+    var emailed = false;
+    if (newStatus === "Approved" && String(before.status) !== "Approved" && isEmail(String(before.email))) {
+      sendApprovalEmail(before);
+      emailed = true;
+    }
+    return { ok: true, emailed: emailed };
   }
 
   if (op === "saveSegment") {

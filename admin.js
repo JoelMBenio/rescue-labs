@@ -625,7 +625,7 @@
       save.addEventListener("click", function () {
         save.disabled = true;
         api("updateVolunteer", { id: v.id, status: status.value, notes: notes.value })
-          .then(function () { toast("Saved " + v.name); return load(); })
+          .then(function (res) { toast(res && res.emailed ? "Approved " + v.name + ". An approval email was sent to " + v.email + "." : "Saved " + v.name); return load(); })
           .catch(function (e) { toast(e.message); save.disabled = false; });
       });
       var kv = h("dl", { cls: "kv" });
