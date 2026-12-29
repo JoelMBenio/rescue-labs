@@ -5,7 +5,7 @@
 window.RESCUE_LABS_CONFIG = {
   // Your Google Apps Script "Web app URL" (see SETUP.md, step 2).
   // It looks like: https://script.google.com/macros/s/XXXXXXXX/exec
-  BACKEND_URL: "https://script.google.com/macros/s/AKfycbwjpwr5w_WE5125q-BTSsc0O8oGba_ZbgzfwRUA50KPLhkTFXVXpkKvkC-Z01a-S1W5/exec",
+  BACKEND_URL: "https://script.google.com/macros/s/AKfycbzv9IwAe8UVm94KkTtfa7KqQcsnyjXLaAmtx4izcyvmFIPzbTHM9G-Ej_y5nF47t-8AUQ/exec",
 
   // Where the app lives. RL Collar QR codes point here.
   APP_URL: "https://joelmbenio.github.io/rescue-labs/",
