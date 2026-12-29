@@ -31,19 +31,28 @@ class Sheet {
   deleteRow(i) { this.rows.splice(i - 1, 1); }
   setFrozenRows() {}
 }
-const BOOK = { sheets: [new Sheet("Sheet1")],
-  getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; },
-  insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; },
-  getSheets() { return this.sheets; }, deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); },
-  getId() { return "SHEET"; }, getUrl() { return "https://docs.google.com/spreadsheets/d/SHEET" } };
+const BOOKS = {};
+function makeBook(title) {
+  const id = "SHEET" + Object.keys(BOOKS).length;
+  return (BOOKS[id] = { title, sheets: [new Sheet("Sheet1")],
+    getSheetByName(n) { return this.sheets.find(s => s.name === n) || null; },
+    insertSheet(n) { const s = new Sheet(n); this.sheets.push(s); return s; },
+    getSheets() { return this.sheets; }, deleteSheet(s) { this.sheets = this.sheets.filter(x => x !== s); },
+    getId() { return id; }, getUrl() { return "https://docs.google.com/spreadsheets/d/" + id; } });
+}
 const props = {};
 const ctx = {
   console, JSON, Math, Date, Number, String, Array, Object, isFinite, isNaN, Error,
-  SpreadsheetApp: { create: () => BOOK, openById: () => BOOK },
+  SpreadsheetApp: { create: t => makeBook(t), openById: id => BOOKS[id] },
+  Session: { getEffectiveUser: () => ({ getEmail: () => "rescuelabs.help@gmail.com" }) },
+  // Fake Google sign-in check: a token "test:<email>:<name>" is accepted.
+  UrlFetchApp: { fetch: url => { const m = decodeURIComponent(url.split("id_token=")[1] || "").match(/^test:([^:]+):(.*)$/);
+    return { getResponseCode: () => m ? 200 : 400, getContentText: () => JSON.stringify(m ? { email: m[1], name: m[2], email_verified: "true", aud: "TEST" } : {}) }; } },
   PropertiesService: { getScriptProperties: () => ({ getProperty: k => props[k] ?? null, setProperty: (k, v) => { props[k] = v; } }) },
   DriveApp: {
     Access: { ANYONE_WITH_LINK: 1 }, Permission: { VIEW: 1 },
     createFolder: () => ({ getId: () => "FOLDER" }),
+    getFileById: id => ({ getBlob: () => FILES[id] }),
     getFolderById: () => ({ getUrl: () => "https://drive.google.com/drive/folders/FOLDER",
       createFile: blob => { const id = "F" + Object.keys(FILES).length; FILES[id] = blob; return { getId: () => id, getUrl: () => "https://drive.google.com/file/d/" + id, setSharing() {} }; } })
   },
@@ -79,6 +88,7 @@ const server = http.createServer((req, res) => {
     if (!f) { res.writeHead(404); return res.end(); }
     res.writeHead(200, { "Content-Type": f.type }); return res.end(f.bytes);
   }
+  if (u.pathname === "/_books") { res.writeHead(200, cors); return res.end(JSON.stringify(Object.values(BOOKS).map(b => ({ title: b.title, tabs: b.sheets.map(x => [x.name, x.rows.length]) })))); }
   if (u.pathname === "/_mail") { res.writeHead(200, cors); return res.end(JSON.stringify(MAIL.map(m => ({ to: m.to, subject: m.subject })))); }
   let p = path.join(ROOT, decodeURIComponent(u.pathname));
   if (u.pathname.endsWith("/")) p = path.join(p, "index.html");

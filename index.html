@@ -13,13 +13,13 @@
 </head>
 <body>
   <header class="topbar">
-    <a href="#home" class="brand" aria-label="Rescue Labs home">
-      <img src="icons/icon-192.png" alt="" width="34" height="34">
-      <span>Rescue Labs</span>
-    </a>
-    <div class="lang-toggle" role="group" aria-label="Language">
-      <button type="button" data-lang="en">EN</button>
-      <button type="button" data-lang="ta">தமிழ்</button>
+    <a href="#home" class="brand" aria-label="Rescue Labs home"><span>Rescue Labs</span></a>
+    <div class="top-right">
+      <div class="lang-toggle" role="group" aria-label="Language">
+        <button type="button" data-lang="en">EN</button>
+        <button type="button" data-lang="ta">தமிழ்</button>
+      </div>
+      <a href="#profile" class="avatar" id="avatarBtn" aria-label="Your profile"><span id="avatarText">🙂</span></a>
     </div>
   </header>
 
@@ -34,11 +34,10 @@
         </a>
       </div>
       <div class="hero">
-        <img class="hero-logo" src="icons/logo-256.png" alt="Rescue Labs logo" width="96" height="96">
+        <div class="paw-tile"><svg class="paw-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1.1 2.7 2.7 0 0 0-2.1-1.8A3.5 3.5 0 0 1 5.5 11 5 5 0 0 1 9 10z"/></svg></div>
         <h1>Rescue Labs</h1>
         <p data-i18n="heroSub"></p>
       </div>
-      <p id="devNotice" class="dev-notice" hidden data-i18n="devNotice"></p>
 
       <a href="#report" class="big-btn btn-report">
         <span class="big-emoji" aria-hidden="true">🚨</span>
@@ -50,31 +49,55 @@
         <span class="big-title" data-i18n="callBtn"></span>
         <span class="big-sub phone-display"></span>
       </a>
+      <p id="devNotice" class="dev-notice" hidden data-i18n="devNotice"></p>
+    </section>
 
-      <div class="tile-grid">
-        <a href="#report/qr" class="tile">
-          <span class="tile-ico" aria-hidden="true">📷</span>
-          <span><b data-i18n="scanCollar"></b><small data-i18n="scanCollarSub"></small></span>
-        </a>
-        <a href="#myreports" class="tile">
-          <span class="tile-ico" aria-hidden="true">📋</span>
-          <span><b data-i18n="yourReports"></b><small data-i18n="yourReportsSub"></small></span>
-        </a>
+    <!-- ===================== SIGN IN (once) ===================== -->
+    <section id="page-signin" class="page" hidden>
+      <div class="hero">
+        <div class="paw-tile"><svg class="paw-svg" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="4" r="2"/><circle cx="18" cy="8" r="2"/><circle cx="20" cy="16" r="2"/><path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.8 1.1 2.7 2.7 0 0 0-2.1-1.8A3.5 3.5 0 0 1 5.5 11 5 5 0 0 1 9 10z"/></svg></div>
+        <h1>Rescue Labs</h1>
+        <p data-i18n="heroSub"></p>
       </div>
+      <div class="card signin-card" id="signinStep1">
+        <h2 data-i18n="signinTitle"></h2>
+        <p class="muted" data-i18n="signinHelp"></p>
+        <div id="gsiBox" class="gsi-box" hidden><div id="gsiBtn"></div></div>
+        <div id="manualSignin" hidden>
+          <label for="sName" class="lbl" data-i18n="name"></label>
+          <input id="sName" type="text" maxlength="80" autocomplete="name">
+          <label for="sEmail" class="lbl" data-i18n="email"></label>
+          <input id="sEmail" type="email" maxlength="120" autocomplete="email" inputmode="email">
+        </div>
+      </div>
+      <div class="card signin-card" id="signinStep2" hidden>
+        <div class="who" id="signinWho"></div>
+        <h2 data-i18n="oneMoreStep"></h2>
+        <p class="muted" data-i18n="oneMoreHelp"></p>
+        <label for="sPhone" class="lbl" data-i18n="phone"></label>
+        <input id="sPhone" type="tel" maxlength="15" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
+        <label for="sDob" class="lbl" data-i18n="dob"></label>
+        <input id="sDob" type="date" min="1920-01-01">
+      </div>
+      <p class="field-error" id="signinError" hidden></p>
+      <button type="button" id="signinGo" class="btn btn-primary wide big" data-i18n="continue" hidden></button>
+      <a href="tel:" class="btn btn-navy wide emergency-link">📞 <span data-i18n="callBtn"></span> <span class="phone-display"></span></a>
+      <p class="hint" data-i18n="signinPrivacy"></p>
+    </section>
 
-      <a href="#volunteer" class="card-link">
-        <span class="tile-ico" aria-hidden="true">🤝</span>
-        <span><b data-i18n="joinVolunteer"></b><small data-i18n="joinVolunteerSub"></small></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </a>
-      <a class="card-link insta-link" target="_blank" rel="noopener">
-        <span class="tile-ico insta" aria-hidden="true">
-          <svg class="ico" viewBox="0 0 24 24"><rect x="2" y="2" width="20" height="20" rx="5"/><circle cx="12" cy="12" r="4.2"/><circle cx="17.6" cy="6.4" r="1" class="fill"/></svg>
-        </span>
-        <span><b data-i18n="followInsta"></b><small class="insta-handle"></small></span>
-        <span class="chev" aria-hidden="true">›</span>
-      </a>
-      <p class="motto" data-i18n="motto"></p>
+    <!-- ===================== PROFILE ===================== -->
+    <section id="page-profile" class="page" hidden>
+      <div class="profile-head">
+        <div class="avatar avatar-lg" id="profAvatar"></div>
+        <h1 id="profName"></h1>
+        <p class="muted" id="profEmail"></p>
+      </div>
+      <div class="card">
+        <dl class="facts" id="profFacts"></dl>
+      </div>
+      <a href="#myreports" class="btn btn-primary wide big" data-i18n="yourReports"></a>
+      <button type="button" id="profEdit" class="btn btn-secondary wide" data-i18n="editDetails"></button>
+      <button type="button" id="profOut" class="btn btn-ghost wide" data-i18n="signOut"></button>
     </section>
 
     <!-- ===================== REPORT (step by step) ===================== -->
@@ -139,11 +162,14 @@
 
       <!-- Step: animal type + condition -->
       <div class="rstep" data-step="details" hidden>
+        <div id="animalBanner2" class="animal-banner" hidden></div>
         <h2 data-i18n="animalDetails"></h2>
         <p class="muted" data-i18n="whatSee"></p>
-        <p class="lbl"><span data-i18n="animalType"></span> <span class="req">*</span></p>
-        <div class="chips two" id="typeChips"></div>
-        <input id="typeOther" type="text" maxlength="40" hidden>
+        <div id="typeBox">
+          <p class="lbl"><span data-i18n="animalType"></span> <span class="req">*</span></p>
+          <div class="chips two" id="typeChips"></div>
+          <input id="typeOther" type="text" maxlength="40" hidden>
+        </div>
         <p class="lbl" data-i18n="injuryCondition"></p>
         <div class="chips two" id="condChips"></div>
         <label for="rDesc" class="lbl" data-i18n="describe"></label>
@@ -165,24 +191,12 @@
         <p class="field-error" id="locError" hidden></p>
         <label for="landmark" class="lbl" data-i18n="landmark"></label>
         <input id="landmark" type="text" maxlength="200" autocomplete="off">
-        <button type="button" class="btn btn-primary wide big next-btn" data-next="contact" data-i18n="continue"></button>
-      </div>
-
-      <!-- Step: reporter -->
-      <div class="rstep" data-step="contact" hidden>
-        <h2 data-i18n="stepDetails"></h2>
-        <p class="muted" data-i18n="contactHelp"></p>
-        <label for="rName" class="lbl" data-i18n="name"></label>
-        <input id="rName" type="text" maxlength="80" autocomplete="name">
-        <label for="rPhone" class="lbl" data-i18n="phone"></label>
-        <input id="rPhone" type="tel" maxlength="15" autocomplete="tel" inputmode="tel" placeholder="98765 43210">
-        <label for="rEmail" class="lbl" data-i18n="email"></label>
-        <input id="rEmail" type="email" maxlength="120" autocomplete="email" inputmode="email">
         <div class="summary" id="repSummary"></div>
         <p class="field-error" id="contactError" hidden></p>
         <button type="button" id="reportSubmit" class="btn btn-primary wide big" data-i18n="submitReport"></button>
         <p class="hint" data-i18n="urgentHint"></p>
       </div>
+
     </section>
 
     <!-- ===================== ANIMAL PROFILE (RL Collar) ===================== -->
@@ -239,12 +253,15 @@
       <div class="card"><p data-i18n="volIntro"></p></div>
       <div class="note-card"><span aria-hidden="true">❤️</span><p data-i18n="volRoles"></p></div>
       <form id="volForm" class="card" novalidate>
+        <div class="who" id="volWho" hidden></div>
+        <div id="volContact">
         <label for="vName" class="lbl" data-i18n="name"></label>
         <input id="vName" type="text" maxlength="80" autocomplete="name">
         <label for="vPhone" class="lbl" data-i18n="phone"></label>
         <input id="vPhone" type="tel" maxlength="15" autocomplete="tel" inputmode="tel">
         <label for="vEmail" class="lbl" data-i18n="email"></label>
         <input id="vEmail" type="email" maxlength="120" autocomplete="email" inputmode="email">
+        </div>
         <p class="lbl" data-i18n="joinAs"></p>
         <div class="chips" id="roleChips"></div>
         <label for="vArea" class="lbl" data-i18n="area"></label>

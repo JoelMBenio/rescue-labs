@@ -17,8 +17,12 @@ window.RESCUE_LABS_CONFIG = {
   // Public contact email shown in the app.
   PUBLIC_EMAIL: "rescuelabs.help@gmail.com",
 
-  // Official Instagram page.
-  INSTAGRAM_URL: "https://www.instagram.com/rescuelabs.help/",
+  // Google sign-in "Client ID" (see SETUP.md, step 2a). It looks like 1234-abcd.apps.googleusercontent.com
+  // Leave "" and people type their name and email instead of signing in with Google.
+  GOOGLE_CLIENT_ID: "",
+
+  // Official Instagram page. Leave "" to hide the Instagram link (the account is switched off for now).
+  INSTAGRAM_URL: "",
   INSTAGRAM_HANDLE: "@rescuelabs.help",
 
   // Area the team mainly serves.
