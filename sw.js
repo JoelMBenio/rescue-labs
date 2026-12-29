@@ -4,7 +4,7 @@ var CACHE = "rescue-labs-v8";
 var FILES = [
   "privacy.html",
   "./", "index.html", "styles.css", "config.js", "i18n.js", "app.js", "manifest.webmanifest",
-  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo-256.png"
+  "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo-256.png", "icons/logo-clear.png"
 ];
 
 self.addEventListener("install", function (e) {

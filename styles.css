@@ -63,7 +63,7 @@ main { max-width: 520px; margin: 0 auto; padding: 8px 18px 28px; }
 }
 .counter-pill b { color: var(--brand); font-size: 1.2rem; }
 .hero { text-align: center; margin: 14px 0 6px; }
-.hero-logo { width: 96px; height: 96px; border-radius: 26px; box-shadow: 0 10px 24px rgba(23,59,89,.18); }
+.hero-logo { width: 132px; height: 132px; display: block; margin: 0 auto; filter: drop-shadow(0 6px 14px rgba(23,59,89,.12)); }
 .hero h1 { font-size: 2.1rem; margin: .35em 0 .1em; }
 .hero p { color: var(--muted); margin: 0; }
 .dev-notice {
