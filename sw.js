@@ -1,6 +1,6 @@
 // Service worker: keeps the app working (and the Emergency Call button usable) without internet.
 // When you change any app file, increase the version number below so phones pick up the update.
-var CACHE = "rescue-labs-v7";
+var CACHE = "rescue-labs-v8";
 var FILES = [
   "privacy.html",
   "./", "index.html", "styles.css", "config.js", "i18n.js", "app.js", "manifest.webmanifest",
