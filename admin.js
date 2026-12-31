@@ -365,8 +365,16 @@
     return box;
   }
   function reportCard(r) {
-    var thumb = h("button", { type: "button", cls: "thumb", "aria-label": "Show photo bigger", onclick: function () { if (r.photo) showPhoto(r.photo, r.photoLink, "Report " + r.id); } },
-      [r.photo ? h("img", { src: r.photo, alt: "", loading: "lazy", onerror: function () { this.replaceWith(h("span", { text: "🐾" })); } }) : h("span", { text: "🐾" })]);
+    // Big photo of the animal; the RL logo when there is no photo (or it can't load).
+    function noPhoto(el) {
+      el.className = "rphoto none"; el.innerHTML = "";
+      el.appendChild(h("img", { src: "icons/logo-clear.png?v=10", alt: "" }));
+      el.appendChild(h("span", { text: "No photo" }));
+      el.removeAttribute("aria-label"); el.disabled = true;
+    }
+    var thumb = h("button", { type: "button", cls: "rphoto", "aria-label": "Show the photo bigger", onclick: function () { if (r.photo) showPhoto(r.photo, r.photoLink, "Report " + r.id); } });
+    if (r.photo) thumb.appendChild(h("img", { src: r.photo, alt: "Photo of the " + (r.animalType || "animal").toLowerCase(), loading: "lazy", onerror: function () { noPhoto(thumb); } }));
+    else noPhoto(thumb);
     var place = r.landmark || r.address || (hasLL(r.lat, r.lng) ? "GPS location" : "");
     var main = h("div", { cls: "main" }, [
       h("p", { cls: "mono" }, [r.id + " · " + (r.method === "QR report" ? "RL Collar" : "Photo") + " · " + ago(r.received),
