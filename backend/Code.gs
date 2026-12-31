@@ -431,7 +431,8 @@ function handleAdmin(d) {
       medical: readAll("Medical").map(tidy),
       rescues: readAll("Rescues").map(function (r) { r.photo = photoUrl(r.photoId); return tidy(r); }),
       volunteers: readAll("Volunteers").reverse().map(function (v) { v.phone = String(v.phone).replace(/^'/, ""); return tidy(v); }),
-      segments: readAll("Segments").map(tidy)
+      segments: readAll("Segments").map(tidy),
+      users: readAll("Users").reverse().map(function (u) { u.phone = String(u.phone).replace(/^'/, ""); return tidy(u); })
     };
   }
 

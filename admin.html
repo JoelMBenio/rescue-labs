@@ -7,18 +7,18 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#173b59">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
-  <link rel="stylesheet" href="styles.css?v=9">
+  <link rel="stylesheet" href="styles.css?v=10">
   <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
-  <link rel="stylesheet" href="admin.css?v=9">
+  <link rel="stylesheet" href="admin.css?v=10">
 </head>
 <body class="admin">
   <header class="topbar">
     <a href="./" class="brand" aria-label="Open the public app">
-      <img src="icons/icon-192.png" alt="" width="34" height="34">
+      <img src="icons/logo-clear.png?v=10" alt="" width="38" height="38" class="admin-logo">
       <span>Rescue Labs <small class="admin-tag">Admin</small></span>
     </a>
     <div class="top-actions">
-      <button type="button" id="refreshBtn" class="btn btn-ghost small" hidden>↻ Refresh</button>
+      <button type="button" id="refreshBtn" class="btn btn-ghost small icon-btn" aria-label="Refresh" title="Refresh" hidden>↻<span class="lbl-wide"> Refresh</span></button>
       <button type="button" id="logoutBtn" class="btn btn-ghost small" hidden>Log out</button>
     </div>
   </header>
@@ -39,16 +39,23 @@
   <!-- DASHBOARD -->
   <div id="app" hidden>
     <nav class="tabs" id="tabs" aria-label="Sections">
-      <button type="button" data-tab="overview" class="on">📊 Overview</button>
+      <button type="button" data-tab="overview" class="on">🏠 Home</button>
       <button type="button" data-tab="reports">🚨 Reports <span class="pill" id="pendingPill" hidden></span></button>
-      <button type="button" data-tab="animals">🐾 Animals &amp; QR</button>
-      <button type="button" data-tab="rescues">❤️ Rescues</button>
       <button type="button" data-tab="volunteers">🤝 Volunteers <span class="pill" id="volPill" hidden></span></button>
+      <button type="button" data-tab="users">👥 Users</button>
+      <button type="button" data-tab="rescues">❤️ Rescues</button>
+      <button type="button" data-tab="animals">🐾 Animals</button>
       <button type="button" data-tab="survey">🗺️ Survey</button>
     </nav>
     <main class="admin-main">
       <section id="tab-overview" class="tab">
-        <div class="stats" id="stats"></div>
+        <div class="stats key" id="stats"></div>
+        <div class="att-head"><h2>Needs attention</h2><span class="muted" id="updatedAt"></span></div>
+        <div id="attention" class="list"></div>
+        <details class="fold">
+          <summary>More numbers</summary>
+          <div class="stats" id="moreStats"></div>
+        </details>
         <h2>Map of reports, animals and survey areas</h2>
         <div class="legend">
           <span><i class="lg pending"></i>Pending report</span><span><i class="lg progress"></i>In progress</span>
@@ -56,8 +63,10 @@
           <span><i class="lg seg"></i>Survey segment</span>
         </div>
         <div id="overviewMap" class="map"></div>
-        <h2>Survey totals</h2>
-        <div class="stats" id="surveyStats"></div>
+        <details class="fold">
+          <summary>Survey totals</summary>
+          <div class="stats" id="surveyStats"></div>
+        </details>
       </section>
 
       <section id="tab-reports" class="tab" hidden>
@@ -85,6 +94,14 @@
           <span class="muted">Rescue counter R = <b id="rescueR">0</b> (every outcome except "Unable to Rescue")</span>
         </div>
         <div id="rescueAdminList" class="list"></div>
+      </section>
+
+      <section id="tab-users" class="tab" hidden>
+        <div class="toolbar">
+          <input id="uSearch" type="text" placeholder="Search name, email, phone…">
+        </div>
+        <p class="muted small-note" id="userCount">Everyone who signed in to the app with Google.</p>
+        <div id="userList" class="list"></div>
       </section>
 
       <section id="tab-volunteers" class="tab" hidden>
@@ -119,10 +136,10 @@
   <div id="printArea" aria-hidden="true"></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="config.js?v=9"></script>
-  <script src="i18n.js?v=9"></script>
+  <script src="config.js?v=10"></script>
+  <script src="i18n.js?v=10"></script>
   <script src="vendor/qrcode.js"></script>
   <script src="vendor/leaflet/leaflet.js"></script>
-  <script src="admin.js?v=9"></script>
+  <script src="admin.js?v=10"></script>
 </body>
 </html>

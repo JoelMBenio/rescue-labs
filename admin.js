@@ -121,12 +121,51 @@
     $("logoutBtn").hidden = false; $("refreshBtn").hidden = false;
     load();
   }
-  function load() {
+  var seen = null;               // report ids the admin has already seen
+  try { seen = JSON.parse(localStorage.getItem("rl-admin-seen") || "null"); } catch (e) { seen = null; }
+  var lastLoad = 0;
+  function load(silent) {
     $("refreshBtn").disabled = true;
-    return api("dashboard").then(function (res) { D = res; render(); })
-      .catch(function (e) { toast(e.message); })
+    return api("dashboard").then(function (res) {
+      var fresh = [];
+      if (seen) fresh = res.reports.filter(function (r) { return seen.indexOf(r.id) < 0; });
+      else seen = res.reports.map(function (r) { return r.id; });  // first visit: nothing is "new"
+      D = res; D.fresh = {};
+      fresh.forEach(function (r) { D.fresh[r.id] = true; });
+      lastLoad = Date.now();
+      if (silent && fresh.length && document.hidden === false) toast(fresh.length === 1 ? "🔔 1 new report" : "🔔 " + fresh.length + " new reports");
+      document.title = (fresh.length ? "(" + fresh.length + ") " : "") + "Rescue Labs – Admin Dashboard";
+      if (!silent || !busy()) render();
+      updatedLabel();
+    }).catch(function (e) { if (!silent) toast(e.message); })
       .then(function () { $("refreshBtn").disabled = false; });
   }
+  function markSeen(id) {
+    if (!seen || !D || !D.fresh || !D.fresh[id]) return;
+    seen.push(id); delete D.fresh[id];
+    localStorage.setItem("rl-admin-seen", JSON.stringify(seen.slice(-2000)));
+    var n = Object.keys(D.fresh).length;
+    document.title = (n ? "(" + n + ") " : "") + "Rescue Labs – Admin Dashboard";
+  }
+  // The admin is typing or a form is open: don't redraw under their fingers.
+  function busy() {
+    var a = document.activeElement;
+    return $("modal").open || (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && $("app").contains(a));
+  }
+  function updatedLabel() {
+    var el = $("updatedAt"); if (!el || !lastLoad) return;
+    var m = Math.round((Date.now() - lastLoad) / 60000);
+    el.textContent = m < 1 ? "Updated just now" : "Updated " + m + " min ago";
+  }
+  // Auto-refresh every minute while the dashboard is open and visible.
+  setInterval(function () {
+    updatedLabel();
+    if (!pin || $("app").hidden || document.hidden) return;
+    if (Date.now() - lastLoad >= 60000) load(true);
+  }, 15000);
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden && pin && !$("app").hidden && Date.now() - lastLoad >= 60000) load(true);
+  });
 
   // ---------- tabs ----------
   qsa("#tabs button").forEach(function (b) {
@@ -153,6 +192,7 @@
     if (tab === "rescues") renderRescues();
     if (tab === "volunteers") renderVolunteers();
     if (tab === "survey") renderSurvey();
+    if (tab === "users") renderUsers();
   }
 
   // ---------- maps ----------
@@ -188,22 +228,49 @@
 
   // =========================== OVERVIEW ===========================
   function stat(n, label, cls) { return h("div", { cls: "stat " + (cls || "") }, [h("b", { text: String(n) }), h("span", { text: label })]); }
+  function goTab(name) {
+    var b = document.querySelector('#tabs button[data-tab="' + name + '"]');
+    if (b) { b.click(); window.scrollTo(0, 0); }
+  }
   function renderOverview() {
     var R = D.reports, by = function (f) { return R.filter(f).length; };
+    var V = D.volunteers;
+
+    // 1. Needs attention: open reports first, then volunteers waiting for approval
+    var att = $("attention"); att.innerHTML = "";
+    var open = R.filter(function (r) { return r.status === "Pending" || r.status === "In Progress"; })
+      .sort(function (a, b) { return (a.status === "Pending" ? 0 : 1) - (b.status === "Pending" ? 0 : 1); });
+    var newVol = V.filter(function (v) { return (v.status || "New") === "New"; });
+    if (!open.length && !newVol.length) {
+      att.appendChild(h("div", { cls: "empty", text: "✅ All caught up. No open reports and no volunteers waiting." }));
+    }
+    open.slice(0, 6).forEach(function (r) { att.appendChild(reportCard(r)); });
+    if (open.length > 6) att.appendChild(h("button", { type: "button", cls: "btn btn-ghost wide", text: "See all " + open.length + " open reports →", onclick: function () { $("fStatus").value = ""; goTab("reports"); } }));
+    newVol.forEach(function (v) { att.appendChild(volCard(v, true)); });
+
+    // 2. Four key numbers (tap to open that list)
     var st = $("stats"); st.innerHTML = "";
-    [stat(D.rescued, "Animals rescued (counter R)", "green"),
-     stat(R.length, "Total reports"),
-     stat(by(function (r) { return r.status === "Pending"; }), "Pending reports", "amber"),
-     stat(by(function (r) { return r.status === "In Progress"; }), "In progress", "blue"),
+    function tapStat(n, label, cls, fn) { var x = stat(n, label, cls); if (fn) { x.classList.add("tap"); x.setAttribute("role", "button"); x.tabIndex = 0; x.addEventListener("click", fn); } return x; }
+    [tapStat(D.rescued, "Animals rescued", "green", function () { goTab("rescues"); }),
+     tapStat(by(function (r) { return r.status === "Pending"; }), "New reports", "amber", function () { $("fStatus").value = "Pending"; goTab("reports"); }),
+     tapStat(by(function (r) { return r.status === "In Progress"; }), "In progress", "blue", function () { $("fStatus").value = "In Progress"; goTab("reports"); }),
+     tapStat(V.filter(function (v) { return v.status === "Approved"; }).length, "Approved volunteers", "", function () { goTab("volunteers"); })
+    ].forEach(function (x) { st.appendChild(x); });
+
+    // 3. The rest, folded away
+    var more = $("moreStats"); more.innerHTML = "";
+    [stat(R.length, "Total reports"),
+     stat(by(function (r) { return r.status === "Successfully Rescued"; }), "Reports rescued", "green"),
+     stat(by(function (r) { return r.status === "Unable to Rescue"; }), "Unable to rescue"),
      stat(by(function (r) { return r.animalType === "Dog"; }), "Dog reports"),
      stat(by(function (r) { return r.animalType === "Cat"; }), "Cat reports"),
      stat(by(function (r) { return r.animalType !== "Dog" && r.animalType !== "Cat"; }), "Other animal reports"),
-     stat(by(function (r) { return r.method === "QR report"; }), "QR (collar) reports"),
+     stat(by(function (r) { return r.method === "QR report"; }), "RL Collar reports"),
      stat(D.animals.length, "Registered animals"),
-     stat(D.volunteers.length, "Volunteers"),
-     stat(D.volunteers.filter(function (v) { return v.status === "Approved"; }).length, "Approved volunteers", "green"),
-     stat(D.volunteers.filter(function (v) { return v.role === "Veterinary doctor" && v.status === "Approved"; }).length, "Approved vets", "green")
-    ].forEach(function (x) { st.appendChild(x); });
+     stat(V.length, "Volunteer registrations"),
+     stat(V.filter(function (v) { return v.role === "Veterinary doctor" && v.status === "Approved"; }).length, "Approved vets", "green"),
+     D.users ? stat(D.users.length, "App users signed in") : null
+    ].forEach(function (x) { if (x) more.appendChild(x); });
 
     var S = D.segments, sum = function (k) { return S.reduce(function (a, s) { return a + (Number(s[k]) || 0); }, 0); };
     var ss = $("surveyStats"); ss.innerHTML = "";
@@ -260,29 +327,69 @@
     if (!list.length) { box.appendChild(h("div", { cls: "empty", text: D.reports.length ? "No reports match." : "No reports yet." })); return; }
     list.forEach(function (r) { box.appendChild(reportCard(r)); });
   }
-  function reportCard(r) {
-    var st = L.status[r.status] || { cls: "pending" };
-    var thumb = h("button", { type: "button", cls: "thumb", "aria-label": "Open photo", onclick: function () { if (r.photoLink) window.open(r.photoLink, "_blank"); } },
-      [r.photo ? h("img", { src: r.photo, alt: "", loading: "lazy" }) : h("span", { text: "🐾" })]);
-    var tags = h("div", {});
-    String(r.conditions || "").split(", ").filter(String).forEach(function (c) { tags.appendChild(h("span", { cls: "chip-tag", text: c })); });
-    var main = h("div", { cls: "main" }, [
-      h("p", { cls: "mono", text: r.id + " · " + r.method }),
-      h("h3", { text: (r.animalType || "Animal") + (r.animalId ? " · " + r.animalId : "") }),
-      h("span", { cls: "badge " + st.cls, text: r.status }),
-      h("p", { cls: "meta", text: fmt(r.received, true) }),
-      tags
+  var openCards = {};             // report ids whose details are open (kept across refreshes)
+  function ago(iso) {
+    var d = new Date(iso); if (!iso || isNaN(d)) return "";
+    var m = Math.round((Date.now() - d) / 60000);
+    if (m < 1) return "just now"; if (m < 60) return m + " min ago";
+    var hr = Math.round(m / 60); if (hr < 24) return hr + (hr === 1 ? " hour ago" : " hours ago");
+    return fmt(iso, true);
+  }
+  function showPhoto(src, link, title) {
+    var body = h("div", { cls: "photo-big" }, [
+      h("img", { src: src, alt: "Photo" }),
+      link ? h("a", { cls: "btn btn-ghost", href: link, target: "_blank", text: "Open the original in Google Drive" }) : null
     ]);
+    openModal(title || "Photo", body);
+  }
+  var SHORT = { "Pending": "Pending", "In Progress": "In progress", "Successfully Rescued": "Rescued", "Unable to Rescue": "Unable" };
+  function statusButtons(r) {
+    var box = h("div", { cls: "seg-status", role: "group", "aria-label": "Change status" });
+    REPORT_STATUSES.forEach(function (s) {
+      var st = L.status[s] || { cls: "" };
+      var b = h("button", { type: "button", cls: "s-" + (st.cls || "done") + (r.status === s ? " on" : ""), "aria-pressed": r.status === s ? "true" : "false", text: SHORT[s] });
+      b.addEventListener("click", function () {
+        if (r.status === s) return;
+        qsa("button", box).forEach(function (x) { x.disabled = true; });
+        b.textContent = "Saving…";
+        api("updateReport", { id: r.id, status: s })
+          .then(function () {
+            markSeen(r.id);
+            toast(r.id + " is now " + s + (s === "Successfully Rescued" ? ". Tap ❤️ Record rescue to add it to the counter." : ""));
+            return load();
+          })
+          .catch(function (e) { toast(e.message); qsa("button", box).forEach(function (x) { x.disabled = false; }); b.textContent = SHORT[s]; });
+      });
+      box.appendChild(b);
+    });
+    return box;
+  }
+  function reportCard(r) {
+    var thumb = h("button", { type: "button", cls: "thumb", "aria-label": "Show photo bigger", onclick: function () { if (r.photo) showPhoto(r.photo, r.photoLink, "Report " + r.id); } },
+      [r.photo ? h("img", { src: r.photo, alt: "", loading: "lazy", onerror: function () { this.replaceWith(h("span", { text: "🐾" })); } }) : h("span", { text: "🐾" })]);
+    var place = r.landmark || r.address || (hasLL(r.lat, r.lng) ? "GPS location" : "");
+    var main = h("div", { cls: "main" }, [
+      h("p", { cls: "mono" }, [r.id + " · " + (r.method === "QR report" ? "RL Collar" : "Photo") + " · " + ago(r.received),
+        D.fresh && D.fresh[r.id] ? h("span", { cls: "new-tag", text: "NEW" }) : null]),
+      h("h3", { text: (r.animalType || "Animal") + (r.animalId ? " · " + r.animalId : "") + (r.conditions ? " – " + r.conditions : "") }),
+      place ? h("p", { cls: "meta", text: "📍 " + place }) : null,
+      r.assignedTo ? h("p", { cls: "meta assigned", text: "👤 " + r.assignedTo }) : null
+    ]);
+
+    var quick = h("div", { cls: "row-actions" }, [
+      hasLL(r.lat, r.lng) ? h("a", { cls: "btn btn-ghost tiny", href: mapsLink(r.lat, r.lng), target: "_blank", text: "📍 Map" }) : null,
+      r.phone ? h("a", { cls: "btn btn-ghost tiny", href: "tel:" + r.phone, text: "📞 Call" }) : null,
+      h("a", { cls: "btn btn-ghost tiny", href: "https://wa.me/?text=" + encodeURIComponent(shareText(r)), target: "_blank", text: "📤 Send to volunteer" })
+    ]);
+
     var kv = h("dl", { cls: "kv" });
     [["Reporter", r.name], ["Phone", r.phone], ["Email", r.email], ["Address", r.address], ["Landmark", r.landmark],
-     ["Description", r.description], ["GPS", hasLL(r.lat, r.lng) ? Number(r.lat).toFixed(6) + ", " + Number(r.lng).toFixed(6) + (r.accuracy ? " (±" + r.accuracy + " m)" : "") : ""]
+     ["Description", r.description], ["Received", fmt(r.received, true)],
+     ["GPS", hasLL(r.lat, r.lng) ? Number(r.lat).toFixed(6) + ", " + Number(r.lng).toFixed(6) + (r.accuracy ? " (±" + r.accuracy + " m)" : "") : ""]
     ].forEach(function (p) { if (p[1]) { kv.appendChild(h("dt", { text: p[0] })); kv.appendChild(h("dd", { text: p[1] })); } });
 
-    var actions = h("div", { cls: "row-actions" }, [
-      hasLL(r.lat, r.lng) ? h("a", { cls: "btn btn-ghost tiny", href: mapsLink(r.lat, r.lng), target: "_blank", text: "📍 Map" }) : null,
-      r.phone ? h("a", { cls: "btn btn-ghost tiny", href: "tel:" + r.phone, text: "📞 Call reporter" }) : null,
+    var more = h("div", { cls: "row-actions" }, [
       r.phone ? h("a", { cls: "btn btn-ghost tiny", href: waLink(r.phone), target: "_blank", text: "💬 WhatsApp reporter" }) : null,
-      h("a", { cls: "btn btn-ghost tiny", href: "https://wa.me/?text=" + encodeURIComponent(shareText(r)), target: "_blank", text: "📤 Share to volunteer" }),
       r.animalId ? h("button", { type: "button", cls: "btn btn-ghost tiny", text: "🐾 Animal " + r.animalId, onclick: function () { openAnimal(findAnimal(r.animalId)); } }) : null,
       !r.animalId ? h("button", { type: "button", cls: "btn btn-ghost tiny", text: "＋ Register animal (RL Collar)", onclick: function () {
         openAnimal(null, { animalType: TYPES.indexOf(r.animalType) >= 0 ? r.animalType : "Other", regLocation: r.landmark || r.address,
@@ -293,27 +400,29 @@
       } })
     ]);
 
-    // Editable: status, assigned volunteer, animal ID, remarks
-    var status = options(h("select", {}), REPORT_STATUSES, r.status);
     var assigned = h("input", { type: "text", value: r.assignedTo || "", list: "volDatalist", placeholder: "Volunteer name / phone" });
     var animalId = h("input", { type: "text", value: r.animalId || "", placeholder: "RLA-0001" });
     var remarks = h("textarea", { rows: "2", value: r.remarks || "", placeholder: "Notes for the team" });
-    var save = h("button", { type: "button", cls: "btn btn-primary tiny", text: "Save changes" });
+    var save = h("button", { type: "button", cls: "btn btn-primary tiny", text: "Save notes" });
     save.addEventListener("click", function () {
       save.disabled = true; save.textContent = "Saving…";
-      api("updateReport", { id: r.id, status: status.value, assignedTo: assigned.value, animalId: animalId.value, remarks: remarks.value })
-        .then(function () { toast("Report " + r.id + " saved"); return load(); })
-        .catch(function (e) { toast(e.message); save.disabled = false; save.textContent = "Save changes"; });
+      api("updateReport", { id: r.id, assignedTo: assigned.value, animalId: animalId.value, remarks: remarks.value })
+        .then(function () { markSeen(r.id); toast("Report " + r.id + " saved"); return load(); })
+        .catch(function (e) { toast(e.message); save.disabled = false; save.textContent = "Save notes"; });
     });
     var edit = h("div", { cls: "edit" }, [
-      h("div", {}, [h("label", { text: "Status" }), status]),
       h("div", {}, [h("label", { text: "Assigned volunteer" }), assigned]),
       h("div", {}, [h("label", { text: "Linked Animal ID" }), animalId]),
       h("div", { cls: "full" }, [h("label", { text: "Admin remarks" }), remarks]),
       h("div", { cls: "full" }, [save])
     ]);
-    var log = r.updates ? h("div", { cls: "updates-log", text: "Updates: " + r.updates.split("\n").join(" · ") }) : null;
-    return h("div", { cls: "acard" }, [h("div", { cls: "acard-top" }, [thumb, main]), kv, actions, edit, log]);
+    var log = r.updates ? h("div", { cls: "updates-log", text: "History: " + r.updates.split("\n").join(" · ") }) : null;
+    var det = h("details", { cls: "more" }, [h("summary", { text: "Details, notes and more" }), kv, more, edit, log]);
+    if (openCards[r.id]) det.open = true;
+    det.addEventListener("toggle", function () { openCards[r.id] = det.open; if (det.open) markSeen(r.id); });
+
+    return h("div", { cls: "acard report" + (D.fresh && D.fresh[r.id] ? " is-new" : "") }, [
+      h("div", { cls: "acard-top" }, [thumb, main]), statusButtons(r), quick, det]);
   }
 
   // =========================== ANIMALS ===========================
@@ -618,34 +727,72 @@
     });
     var box = $("volList"); box.innerHTML = "";
     if (!list.length) { box.appendChild(h("div", { cls: "empty", text: D.volunteers.length ? "No volunteers match." : "No volunteer registrations yet." })); return; }
-    list.forEach(function (v) {
-      var status = options(h("select", {}), VOL_STATUSES, v.status || "New");
-      var notes = h("textarea", { rows: "2", value: v.notes || "", placeholder: "Notes for the team" });
-      var save = h("button", { type: "button", cls: "btn btn-primary tiny", text: "Save" });
-      save.addEventListener("click", function () {
-        save.disabled = true;
-        api("updateVolunteer", { id: v.id, status: status.value, notes: notes.value })
-          .then(function (res) { toast(res && res.emailed ? "Approved " + v.name + ". An approval email was sent to " + v.email + "." : "Saved " + v.name); return load(); })
-          .catch(function (e) { toast(e.message); save.disabled = false; });
-      });
-      var kv = h("dl", { cls: "kv" });
-      [["Phone", v.phone], ["Email", v.email], ["Area", v.area], ["Can help with", v.help], ["Availability", v.availability],
-       ["Vehicle", v.vehicle], ["About", v.about], ["Registered", fmt(v.received, true)], ["Language", v.lang]
-      ].forEach(function (p) { if (p[1]) { kv.appendChild(h("dt", { text: p[0] })); kv.appendChild(h("dd", { text: p[1] })); } });
-      box.appendChild(h("div", { cls: "acard" }, [
-        h("p", { cls: "mono", text: v.id }),
-        h("h3", { text: v.name + " · " + (v.role || "Volunteer") }),
-        h("span", { cls: "badge" + (v.status === "New" ? " pending" : v.status === "Inactive" ? " unable" : v.status === "Contacted" ? " progress" : ""), text: v.status === "New" ? "New – needs approval" : (v.status || "New") }),
-        kv,
-        h("div", { cls: "row-actions" }, [
-          h("a", { cls: "btn btn-ghost tiny", href: "tel:" + v.phone, text: "📞 Call" }),
-          h("a", { cls: "btn btn-ghost tiny", href: waLink(v.phone, "Hello " + v.name + ", this is the Rescue Labs team. Thank you for registering as a volunteer!"), target: "_blank", text: "💬 WhatsApp" }),
-          h("a", { cls: "btn btn-ghost tiny", href: "mailto:" + v.email, text: "✉️ Email" })
-        ]),
-        h("div", { cls: "edit" }, [
-          h("div", {}, [h("label", { text: "Status" }), status]),
-          h("div", { cls: "full" }, [h("label", { text: "Team notes" }), notes]),
-          h("div", {}, [save])
+    list.forEach(function (v) { box.appendChild(volCard(v)); });
+  }
+  function volCard(v, compact) {
+    function saveVol(patch, btn) {
+      btn.disabled = true;
+      return api("updateVolunteer", Object.assign({ id: v.id, status: v.status || "New", notes: v.notes || "" }, patch))
+        .then(function (res) {
+          toast(res && res.emailed ? "Approved " + v.name + ". An approval email was sent to " + v.email + "." : "Saved " + v.name);
+          return load();
+        })
+        .catch(function (e) { toast(e.message); btn.disabled = false; });
+    }
+    var isNew = (v.status || "New") === "New";
+    var approve = (isNew || v.status === "Contacted") ? h("button", { type: "button", cls: "btn btn-primary tiny", text: "✓ Approve" + (v.email ? " and email them" : "") }) : null;
+    if (approve) approve.addEventListener("click", function () { approve.textContent = "Approving…"; saveVol({ status: "Approved" }, approve); });
+
+    var status = options(h("select", {}), VOL_STATUSES, v.status || "New");
+    var notes = h("textarea", { rows: "2", value: v.notes || "", placeholder: "Notes for the team" });
+    var save = h("button", { type: "button", cls: "btn btn-primary tiny", text: "Save" });
+    save.addEventListener("click", function () { saveVol({ status: status.value, notes: notes.value }, save); });
+    var kv = h("dl", { cls: "kv" });
+    [["Phone", v.phone], ["Email", v.email], ["Area", v.area], ["Can help with", v.help], ["Availability", v.availability],
+     ["Vehicle", v.vehicle], ["About", v.about], ["Registered", fmt(v.received, true)], ["Language", v.lang]
+    ].forEach(function (p) { if (p[1]) { kv.appendChild(h("dt", { text: p[0] })); kv.appendChild(h("dd", { text: p[1] })); } });
+    var det = h("details", { cls: "more" }, [h("summary", { text: compact ? "All details" : "Details, status and notes" }), kv,
+      h("div", { cls: "edit" }, [
+        h("div", {}, [h("label", { text: "Status" }), status]),
+        h("div", { cls: "full" }, [h("label", { text: "Team notes" }), notes]),
+        h("div", {}, [save])
+      ])]);
+    return h("div", { cls: "acard vol" }, [
+      h("p", { cls: "mono", text: v.id + " · registered " + ago(v.received) }),
+      h("h3", { text: "🤝 " + v.name + " · " + (v.role || "Volunteer") }),
+      h("p", { cls: "meta", text: [v.area, v.help].filter(String).join(" · ") }),
+      h("span", { cls: "badge" + (isNew ? " pending" : v.status === "Inactive" ? " unable" : v.status === "Contacted" ? " progress" : ""), text: isNew ? "New – needs approval" : v.status }),
+      h("div", { cls: "row-actions" }, [
+        approve,
+        v.phone ? h("a", { cls: "btn btn-ghost tiny", href: "tel:" + v.phone, text: "📞 Call" }) : null,
+        v.phone ? h("a", { cls: "btn btn-ghost tiny", href: waLink(v.phone, "Hello " + v.name + ", this is the Rescue Labs team. Thank you for registering as a volunteer!"), target: "_blank", text: "💬 WhatsApp" }) : null,
+        v.email && !compact ? h("a", { cls: "btn btn-ghost tiny", href: "mailto:" + v.email, text: "✉️ Email" }) : null
+      ]),
+      det
+    ]);
+  }
+
+  // =========================== USERS ===========================
+  $("uSearch").addEventListener("input", renderUsers);
+  function renderUsers() {
+    if (!D) return;
+    var box = $("userList"); box.innerHTML = "";
+    if (!D.users) { box.appendChild(h("div", { cls: "empty", text: "To see app users here, paste the new backend code into Apps Script and deploy a new version (see SETUP.md)." })); return; }
+    var q = $("uSearch").value.trim().toLowerCase();
+    var list = D.users.filter(function (u) { return !q || [u.name, u.email, u.phone].join(" ").toLowerCase().indexOf(q) >= 0; });
+    $("userCount").textContent = D.users.length + (D.users.length === 1 ? " person has" : " people have") + " signed in to the app.";
+    if (!list.length) { box.appendChild(h("div", { cls: "empty", text: D.users.length ? "No one matches." : "No one has signed in yet." })); return; }
+    list.forEach(function (u) {
+      var nRep = D.reports.filter(function (r) { return r.email && u.email && String(r.email).toLowerCase() === String(u.email).toLowerCase(); }).length;
+      box.appendChild(h("div", { cls: "acard user" }, [
+        h("div", { cls: "user-row" }, [
+          h("span", { cls: "u-avatar", text: (String(u.name || u.email || "?").trim()[0] || "?").toUpperCase() }),
+          h("div", { cls: "main" }, [
+            h("h3", { text: u.name || "(no name)" }),
+            h("p", { cls: "meta", text: [u.email, u.phone].filter(String).join(" · ") }),
+            h("p", { cls: "meta", text: "Joined " + fmt(u.firstSeen) + (u.lastSeen ? " · last seen " + ago(u.lastSeen) : "") + (nRep ? " · " + nRep + (nRep === 1 ? " report" : " reports") : "") })
+          ]),
+          u.phone ? h("a", { cls: "btn btn-ghost tiny", href: "tel:" + u.phone, "aria-label": "Call " + (u.name || ""), text: "📞" }) : null
         ])
       ]));
     });
