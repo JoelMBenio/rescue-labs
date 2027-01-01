@@ -160,3 +160,11 @@ details.more > summary { cursor: pointer; font-weight: 600; font-size: .9rem; co
   .rphoto.none img { width: 50%; }
 }
 .legend .lg { align-self: center; height: 12px; }
+
+/* Segment area drawing */
+.drawer { margin-top: 6px; }
+.draw-map { height: 340px; border-radius: 14px; border: 1px solid var(--line); margin-top: 6px; cursor: crosshair; }
+.draw-info { margin: 4px 0 0; font-size: .92rem; font-weight: 600; color: var(--navy); background: var(--navy-soft); border-radius: 10px; padding: 8px 12px; }
+.draw-info.ok { background: var(--brand-soft); color: var(--brand-dark); }
+.pin-num span { display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: #2a9d61; color: #fff; font: 800 12px/1 Inter, system-ui, sans-serif; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+@media (max-width: 640px) { .draw-map { height: 300px; } }
