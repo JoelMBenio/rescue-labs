@@ -859,7 +859,7 @@
     });
   }
   // Tap the map to drop pins around the area, then press Done: the pins become the segment's outline.
-  function areaDrawer(initial, v) {
+  function areaDrawer(initial, v, onDone) {
     var pins = (initial || []).slice(), done = pins.length >= 3, m = null, markers = [], shape = null, old = null;
     var info = h("p", { cls: "draw-info" });
     var undo = h("button", { type: "button", cls: "btn btn-ghost tiny", text: "↩ Undo last pin" });
@@ -896,8 +896,8 @@
     }
     undo.addEventListener("click", function () { pins.pop(); draw(); });
     clear.addEventListener("click", function () { pins = []; draw(); });
-    finish.addEventListener("click", function () { if (pins.length < 3) return; done = true; draw(); if (shape) m.fitBounds(shape.getBounds().pad(0.2)); });
-    redraw.addEventListener("click", function () { pins = []; done = false; draw(); });
+    finish.addEventListener("click", function () { if (pins.length < 3) return; done = true; draw(); if (shape) m.fitBounds(shape.getBounds().pad(0.2)); if (onDone) onDone(true); });
+    redraw.addEventListener("click", function () { pins = []; done = false; draw(); if (onDone) onDone(false); });
 
     setTimeout(function () {
       if (!window.L) return;
@@ -940,17 +940,23 @@
       maleDogs: num(v.maleDogs), femaleDogs: num(v.femaleDogs), cats: num(v.cats), others: num(v.others), injured: num(v.injured),
       remarks: h("textarea", { rows: "2", value: v.remarks || "" })
     };
-    var drawer = areaDrawer(segPoints(v), v);
-    var grid = h("div", { cls: "form-grid" }, [
-      field("Segment name", f.name, true), field("Description (optional)", f.description, true),
-      h("div", { cls: "full" }, [h("label", { cls: "lbl", text: "Segment area" }), drawer.el]),
-      field("Survey date", f.surveyDate),
-      field("Survey status", f.surveyStatus, true),
+    var isNew = !s;
+    f.name.placeholder = "e.g. Perambalur Town North";
+    var nameStep, details;
+    var drawer = areaDrawer(segPoints(v), v, function (isDone) {
+      if (!isNew) return;
+      nameStep.hidden = !isDone;
+      if (isDone) setTimeout(function () { nameStep.scrollIntoView({ behavior: "smooth", block: "start" }); f.name.focus(); }, 150);
+    });
+    var surveyFields = [
+      field("Survey date", f.surveyDate), field("Survey status", f.surveyStatus),
       field("Male dogs", f.maleDogs), field("Female dogs", f.femaleDogs),
       field("Cats", f.cats), field("Other animals", f.others),
       field("Injured identified", f.injured, true),
-      field("Remarks", f.remarks, true),
-      saveButton(s ? "Save changes" : "Add segment", function () {
+      field("Remarks", f.remarks, true)
+    ];
+    var saveBtn =
+      saveButton(s ? "Save changes" : "Save segment", function () {
         var data = { id: s ? s.id : "" };
         Object.keys(f).forEach(function (k) { data[k] = f[k].value; });
         var area = drawer.value();
@@ -960,8 +966,27 @@
           data.lat = area.centre[0].toFixed(6); data.lng = area.centre[1].toFixed(6); data.radius = area.radius;
         } else { data.lat = v.lat; data.lng = v.lng; data.radius = v.radius; }
         return api("saveSegment", { segment: data }).then(function () { toast("Segment saved"); });
-      })
-    ]);
+      });
+    var grid;
+    if (isNew) {
+      details = h("details", { cls: "fold full" }, [h("summary", { text: "Add survey counts now (optional)" }), h("div", { cls: "form-grid" }, surveyFields)]);
+      nameStep = h("div", { cls: "full name-step", hidden: true }, [
+        h("p", { cls: "step-title", text: "Step 2 · Name it" }), h("label", { cls: "lbl big-q", text: "What name are you giving this segment?" }), f.name,
+        field("Description (optional)", f.description, true),
+        details,
+        saveBtn
+      ]);
+      grid = h("div", { cls: "form-grid" }, [
+        h("div", { cls: "full" }, [h("p", { cls: "step-title", text: "Step 1 · Mark the area" }), drawer.el]),
+        nameStep
+      ]);
+    } else {
+      grid = h("div", { cls: "form-grid" }, [
+        field("Segment name", f.name, true), field("Description (optional)", f.description, true),
+        h("div", { cls: "full" }, [h("label", { cls: "lbl", text: "Segment area" }), drawer.el])
+      ].concat(surveyFields, [saveBtn]));
+    }
+    f.name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveBtn.querySelector("button").click(); } });
     openModal(s ? "Edit " + s.id : "Add a segment", grid);
   }
 
