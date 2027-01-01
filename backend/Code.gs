@@ -74,7 +74,7 @@ var SCHEMA = {
     ["id", "Segment ID"], ["name", "Name"], ["description", "Description"], ["lat", "Centre lat"],
     ["lng", "Centre lng"], ["radius", "Radius (m)"], ["surveyDate", "Survey date"], ["surveyStatus", "Survey status"],
     ["maleDogs", "Male dogs"], ["femaleDogs", "Female dogs"], ["cats", "Cats"], ["others", "Other animals"],
-    ["injured", "Injured identified"], ["remarks", "Remarks"]
+    ["injured", "Injured identified"], ["remarks", "Remarks"], ["area", "Area pins (lat,lng)"]
   ]
 };
 
@@ -551,6 +551,17 @@ function handleAdmin(d) {
       maleDogs: num(g.maleDogs), femaleDogs: num(g.femaleDogs), cats: num(g.cats), others: num(g.others),
       injured: num(g.injured), remarks: clean(g.remarks, 500)
     };
+    if (g.area !== undefined && g.area !== "") {
+      var pts;
+      try { pts = JSON.parse(g.area); } catch (e) { pts = null; }
+      if (!Array.isArray(pts) || pts.length < 3 || pts.length > 300) throw new Error("The area needs 3 to 300 pins");
+      pts = pts.map(function (p) {
+        var la = Number(p && p[0]), ln = Number(p && p[1]);
+        if (!isFinite(la) || !isFinite(ln) || Math.abs(la) > 90 || Math.abs(ln) > 180) throw new Error("Bad pin in the area");
+        return [Math.round(la * 1e6) / 1e6, Math.round(ln * 1e6) / 1e6];
+      });
+      sf.area = JSON.stringify(pts);
+    }
     if (!sf.name) throw new Error("Please give the segment a name");
     if (g.id) update("Segments", "id", g.id, sf);
     else {
@@ -595,6 +606,9 @@ function sheet(name) {
 }
 function colMap(sh) {
   var head = sh.getRange(1, 1, 1, sh.getLastColumn()).getValues()[0];
+  SCHEMA[sh.getName()].forEach(function (f) {
+    if (head.indexOf(f[1]) < 0) { sh.getRange(1, head.length + 1).setValue(f[1]).setFontWeight("bold"); head.push(f[1]); }
+  });
   var map = {};
   SCHEMA[sh.getName()].forEach(function (f) { map[f[0]] = head.indexOf(f[1]); });
   return map;

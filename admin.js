@@ -215,12 +215,30 @@
     m.addTo(map._rl);
     return m;
   }
+  function segPoints(s) {
+    try { var a = JSON.parse(s.area || "[]"); } catch (e) { return null; }
+    if (!Array.isArray(a) || a.length < 3) return null;
+    return a.filter(function (p) { return Array.isArray(p) && hasLL(p[0], p[1]); }).map(function (p) { return [Number(p[0]), Number(p[1])]; });
+  }
+  // Area in km² of a small polygon (flat-earth approximation, fine for a town).
+  function areaKm2(pts) {
+    if (!pts || pts.length < 3) return 0;
+    var lat0 = pts.reduce(function (a, p) { return a + p[0]; }, 0) / pts.length * Math.PI / 180, R = 6371.0088, sum = 0;
+    var xy = pts.map(function (p) { return [p[1] * Math.PI / 180 * R * Math.cos(lat0), p[0] * Math.PI / 180 * R]; });
+    for (var i = 0; i < xy.length; i++) { var j = (i + 1) % xy.length; sum += xy[i][0] * xy[j][1] - xy[j][0] * xy[i][1]; }
+    return Math.abs(sum) / 2;
+  }
+  function areaText(km2) { return km2 >= 1 ? km2.toFixed(2) + " km²" : Math.round(km2 * 1e6).toLocaleString("en-IN") + " m²"; }
   function segCircle(map, s) {
-    var c = window.L.circle([Number(s.lat), Number(s.lng)], { radius: Number(s.radius) || 1500, color: "#173b59", weight: 2, fillOpacity: .12 });
+    var poly = segPoints(s);
+    var c = poly ? window.L.polygon(poly, { color: "#173b59", weight: 2, fillOpacity: .15 })
+      : window.L.circle([Number(s.lat), Number(s.lng)], { radius: Number(s.radius) || 1500, color: "#173b59", weight: 2, fillOpacity: .12 });
     var dogs = (Number(s.maleDogs) || 0) + (Number(s.femaleDogs) || 0);
     c.bindPopup(h("div", {}, [h("b", { text: s.id + " · " + s.name }), h("div", { text: s.surveyStatus + " · " + dogs + " dogs, " + (Number(s.cats) || 0) + " cats" })]));
     c.addTo(map._rl);
+    return poly || [[Number(s.lat), Number(s.lng)]];
   }
+  function segVisible(s) { return !!segPoints(s) || hasLL(s.lat, s.lng); }
   function fit(map, pts) {
     if (pts.length) map.fitBounds(window.L.latLngBounds(pts).pad(0.2), { maxZoom: 15 });
   }
@@ -294,7 +312,7 @@
       pts.push([Number(a.lastLat), Number(a.lastLng)]);
       dot(map, a.lastLat, a.lastLng, "#e11d48", h("div", {}, [h("b", { text: a.id + (a.name ? " · " + a.name : "") }), h("div", { text: "Last seen: " + (a.lastSeen || "") })]));
     });
-    D.segments.forEach(function (s) { if (hasLL(s.lat, s.lng)) { segCircle(map, s); pts.push([Number(s.lat), Number(s.lng)]); } });
+    D.segments.forEach(function (s) { if (segVisible(s)) pts = pts.concat(segCircle(map, s)); });
     fit(map, pts);
   }
 
@@ -812,7 +830,7 @@
     if (!D) return;
     var map = makeMap("surveyMap");
     var pts = [];
-    if (map) D.segments.forEach(function (s) { if (hasLL(s.lat, s.lng)) { segCircle(map, s); pts.push([Number(s.lat), Number(s.lng)]); } });
+    if (map) D.segments.forEach(function (s) { if (segVisible(s)) pts = pts.concat(segCircle(map, s)); });
     if (map) fit(map, pts);
     var box = $("segmentList"); box.innerHTML = "";
     if (!D.segments.length) { box.appendChild(h("div", { cls: "empty", text: "No segments yet. Add one for each part of the district you survey." })); return; }
@@ -829,7 +847,7 @@
         h("p", { cls: "mono", text: s.id }),
         h("h3", { text: s.name }),
         h("span", { cls: "badge" + (s.surveyStatus === "Completed" ? "" : s.surveyStatus === "In Progress" ? " progress" : " pending"), text: s.surveyStatus }),
-        h("p", { cls: "meta", text: [s.description, s.surveyDate && "Surveyed " + fmt(s.surveyDate), "Radius " + (s.radius || 1500) + " m"].filter(Boolean).join(" · ") }),
+        h("p", { cls: "meta", text: [s.description, s.surveyDate && "Surveyed " + fmt(s.surveyDate), segPoints(s) ? "Area " + areaText(areaKm2(segPoints(s))) + " (" + segPoints(s).length + " pins)" : "Radius " + (s.radius || 1500) + " m"].filter(Boolean).join(" · ") }),
         h("p", { text: "🐕 " + dogs + " dogs (" + (Number(s.maleDogs) || 0) + " M, " + (Number(s.femaleDogs) || 0) + " F) · 🐈 " + (Number(s.cats) || 0) + " cats · 🐾 " + (Number(s.others) || 0) + " others · 🚑 " + (Number(s.injured) || 0) + " injured" }),
         s.remarks ? h("p", { cls: "meta", text: s.remarks }) : null,
         h("div", { cls: "row-actions" }, [
@@ -840,36 +858,135 @@
       ]));
     });
   }
+  // Tap the map to drop pins around the area, then press Done: the pins become the segment's outline.
+  function areaDrawer(initial, v, onDone) {
+    var pins = (initial || []).slice(), done = pins.length >= 3, m = null, markers = [], shape = null, old = null;
+    var info = h("p", { cls: "draw-info" });
+    var undo = h("button", { type: "button", cls: "btn btn-ghost tiny", text: "↩ Undo last pin" });
+    var clear = h("button", { type: "button", cls: "btn btn-ghost tiny", text: "🗑 Clear" });
+    var finish = h("button", { type: "button", cls: "btn btn-primary tiny", text: "✓ Done" });
+    var redraw = h("button", { type: "button", cls: "btn btn-ghost tiny", text: "✏️ Redraw the area" });
+    var box = h("div", { cls: "draw-map" });
+    var el = h("div", { cls: "drawer" }, [info, box, h("div", { cls: "row-actions" }, [undo, clear, finish, redraw])]);
+    var pinIcon = function (n) { return window.L.divIcon({ className: "pin-num", html: "<span>" + n + "</span>", iconSize: [26, 26], iconAnchor: [13, 13] }); };
+
+    function centreOf(p) { return [p.reduce(function (a, x) { return a + x[0]; }, 0) / p.length, p.reduce(function (a, x) { return a + x[1]; }, 0) / p.length]; }
+    function draw() {
+      if (!m) return;
+      markers.forEach(function (x) { m.removeLayer(x); }); markers = [];
+      if (shape) { m.removeLayer(shape); shape = null; }
+      if (pins.length >= 3 || (done && pins.length)) shape = window.L.polygon(pins, { color: done ? "#173b59" : "#2a9d61", weight: 3, fillOpacity: done ? .2 : .12, dashArray: done ? null : "6 6" }).addTo(m);
+      else if (pins.length === 2) shape = window.L.polyline(pins, { color: "#2a9d61", weight: 3, dashArray: "6 6" }).addTo(m);
+      if (!done) pins.forEach(function (p, i) {
+        var mk = window.L.marker(p, { icon: pinIcon(i + 1), draggable: true }).addTo(m);
+        mk.on("drag", function (e) { pins[i] = [e.latlng.lat, e.latlng.lng]; if (shape && shape.setLatLngs) shape.setLatLngs(pins); });
+        markers.push(mk);
+      });
+      if (done) {
+        info.className = "draw-info ok";
+        info.textContent = "✅ Area set: " + areaText(areaKm2(pins)) + " inside " + pins.length + " pins. Tap Redraw to change it.";
+      } else {
+        info.className = "draw-info";
+        info.textContent = pins.length === 0 ? "Tap the map to drop pins around the edge of the area, one after another. Then press Done."
+          : pins.length < 3 ? pins.length + " pin" + (pins.length > 1 ? "s" : "") + " so far. Drop at least " + (3 - pins.length) + " more."
+          : pins.length + " pins. Keep adding, drag a pin to move it, or press Done.";
+      }
+      undo.hidden = done || !pins.length; clear.hidden = done || !pins.length; finish.hidden = done; redraw.hidden = !done;
+      finish.disabled = pins.length < 3;
+    }
+    undo.addEventListener("click", function () { pins.pop(); draw(); });
+    clear.addEventListener("click", function () { pins = []; draw(); });
+    finish.addEventListener("click", function () { if (pins.length < 3) return; done = true; draw(); if (shape) m.fitBounds(shape.getBounds().pad(0.2)); if (onDone) onDone(true); });
+    redraw.addEventListener("click", function () { pins = []; done = false; draw(); if (onDone) onDone(false); });
+
+    setTimeout(function () {
+      if (!window.L) return;
+      m = window.L.map(box, { doubleClickZoom: false }).setView(PERAMBALUR, 13);
+      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      // An old circle segment is shown faintly as a guide while drawing.
+      if (!initial && v && hasLL(v.lat, v.lng)) {
+        old = window.L.circle([Number(v.lat), Number(v.lng)], { radius: Number(v.radius) || 1500, color: "#94a3b8", weight: 1, dashArray: "4 4", fillOpacity: .05 }).addTo(m);
+        m.fitBounds(old.getBounds());
+      }
+      m.on("click", function (e) { if (done) return; pins.push([e.latlng.lat, e.latlng.lng]); draw(); });
+      draw();
+      if (pins.length) m.fitBounds(window.L.latLngBounds(pins).pad(0.2));
+      setTimeout(function () { m.invalidateSize(); }, 200);
+    }, 80);
+    draw();
+
+    return {
+      el: el,
+      value: function () {
+        if (!pins.length) return (v && hasLL(v.lat, v.lng)) ? {} : { error: "Mark the segment area: tap the map to drop pins, then press Done." };
+        if (!done) return { error: pins.length < 3 ? "Drop at least 3 pins to make an area." : "Press ✓ Done under the map to finish the area." };
+        var c = centreOf(pins), R = 6371008.8, rad = 0;
+        pins.forEach(function (p) {
+          var dy = (p[0] - c[0]) * Math.PI / 180 * R, dx = (p[1] - c[1]) * Math.PI / 180 * R * Math.cos(c[0] * Math.PI / 180);
+          rad = Math.max(rad, Math.sqrt(dx * dx + dy * dy));
+        });
+        return { pts: pins.map(function (p) { return [Number(p[0].toFixed(6)), Number(p[1].toFixed(6))]; }), centre: c, radius: Math.round(rad) };
+      }
+    };
+  }
   function openSegment(s) {
     var v = s || {};
     var num = function (val) { return h("input", { type: "number", min: "0", step: "1", value: val === "" || val == null ? "" : val }); };
     var f = {
       name: h("input", { type: "text", value: v.name || "", placeholder: "e.g. Perambalur Town North" }),
       description: h("input", { type: "text", value: v.description || "" }),
-      lat: h("input", { type: "number", step: "any", value: v.lat === "" || v.lat == null ? "" : v.lat }),
-      lng: h("input", { type: "number", step: "any", value: v.lng === "" || v.lng == null ? "" : v.lng }),
-      radius: num(v.radius || 1500),
       surveyDate: h("input", { type: "date", value: dateInput(v.surveyDate) }),
       surveyStatus: options(h("select", {}), SURVEY_STATUSES, v.surveyStatus || "Not Surveyed"),
       maleDogs: num(v.maleDogs), femaleDogs: num(v.femaleDogs), cats: num(v.cats), others: num(v.others), injured: num(v.injured),
       remarks: h("textarea", { rows: "2", value: v.remarks || "" })
     };
-    var grid = h("div", { cls: "form-grid" }, [
-      field("Segment name", f.name, true), field("Description (optional)", f.description, true),
-      field("Centre latitude", f.lat), field("Centre longitude", f.lng),
-      h("div", { cls: "full" }, [h("p", { cls: "muted small-note", text: "Tap the map to set the centre." }), locPicker(f.lat, f.lng)]),
-      field("Area radius (metres)", f.radius), field("Survey date", f.surveyDate),
-      field("Survey status", f.surveyStatus, true),
+    var isNew = !s;
+    f.name.placeholder = "e.g. Perambalur Town North";
+    var nameStep, details;
+    var drawer = areaDrawer(segPoints(v), v, function (isDone) {
+      if (!isNew) return;
+      nameStep.hidden = !isDone;
+      if (isDone) setTimeout(function () { nameStep.scrollIntoView({ behavior: "smooth", block: "start" }); f.name.focus(); }, 150);
+    });
+    var surveyFields = [
+      field("Survey date", f.surveyDate), field("Survey status", f.surveyStatus),
       field("Male dogs", f.maleDogs), field("Female dogs", f.femaleDogs),
       field("Cats", f.cats), field("Other animals", f.others),
       field("Injured identified", f.injured, true),
-      field("Remarks", f.remarks, true),
-      saveButton(s ? "Save changes" : "Add segment", function () {
+      field("Remarks", f.remarks, true)
+    ];
+    var saveBtn =
+      saveButton(s ? "Save changes" : "Save segment", function () {
         var data = { id: s ? s.id : "" };
         Object.keys(f).forEach(function (k) { data[k] = f[k].value; });
+        var area = drawer.value();
+        if (area.error) return Promise.reject(new Error(area.error));
+        if (area.pts) {
+          data.area = JSON.stringify(area.pts);
+          data.lat = area.centre[0].toFixed(6); data.lng = area.centre[1].toFixed(6); data.radius = area.radius;
+        } else { data.lat = v.lat; data.lng = v.lng; data.radius = v.radius; }
         return api("saveSegment", { segment: data }).then(function () { toast("Segment saved"); });
-      })
-    ]);
+      });
+    var grid;
+    if (isNew) {
+      details = h("details", { cls: "fold full" }, [h("summary", { text: "Add survey counts now (optional)" }), h("div", { cls: "form-grid" }, surveyFields)]);
+      nameStep = h("div", { cls: "full name-step", hidden: true }, [
+        h("p", { cls: "step-title", text: "Step 2 · Name it" }), h("label", { cls: "lbl big-q", text: "What name are you giving this segment?" }), f.name,
+        field("Description (optional)", f.description, true),
+        details,
+        saveBtn
+      ]);
+      grid = h("div", { cls: "form-grid" }, [
+        h("div", { cls: "full" }, [h("p", { cls: "step-title", text: "Step 1 · Mark the area" }), drawer.el]),
+        nameStep
+      ]);
+    } else {
+      grid = h("div", { cls: "form-grid" }, [
+        field("Segment name", f.name, true), field("Description (optional)", f.description, true),
+        h("div", { cls: "full" }, [h("label", { cls: "lbl", text: "Segment area" }), drawer.el])
+      ].concat(surveyFields, [saveBtn]));
+    }
+    f.name.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); saveBtn.querySelector("button").click(); } });
     openModal(s ? "Edit " + s.id : "Add a segment", grid);
   }
 

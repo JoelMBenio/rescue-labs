@@ -3,7 +3,7 @@
 // (bypassing the browser cache) and the saved copy is used only when the phone is offline.
 // When you change app files, also raise the ?v= number on the css/js links in the .html files
 // and the VERSION below (both the same number).
-var VERSION = "10";
+var VERSION = "11";
 var CACHE = "rescue-labs-v" + VERSION;
 var FILES = [
   "./", "index.html", "privacy.html", "manifest.webmanifest",
