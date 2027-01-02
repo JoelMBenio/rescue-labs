@@ -3,11 +3,12 @@
 // (bypassing the browser cache) and the saved copy is used only when the phone is offline.
 // When you change app files, also raise the ?v= number on the css/js links in the .html files
 // and the VERSION below (both the same number).
-var VERSION = "11";
+var VERSION = "12";
 var CACHE = "rescue-labs-v" + VERSION;
+importScripts("outbox.js?v=" + VERSION);
 var FILES = [
   "./", "index.html", "privacy.html", "manifest.webmanifest",
-  "styles.css?v=" + VERSION, "config.js?v=" + VERSION, "i18n.js?v=" + VERSION, "app.js?v=" + VERSION,
+  "styles.css?v=" + VERSION, "config.js?v=" + VERSION, "i18n.js?v=" + VERSION, "app.js?v=" + VERSION, "outbox.js?v=" + VERSION,
   "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/logo-clear.png?v=" + VERSION
 ];
 
@@ -43,4 +44,14 @@ self.addEventListener("fetch", function (e) {
       });
     })
   );
+});
+
+// Reports saved while offline: on phones that support it (most Android phones), the browser
+// wakes this worker when the internet is back and it sends them, even if the app is closed.
+self.addEventListener("sync", function (e) {
+  if (e.tag !== "rl-outbox") return;
+  e.waitUntil(self.RLOutbox.flush().then(function (r) {
+    return self.clients.matchAll().then(function (cs) { cs.forEach(function (c) { c.postMessage({ type: "rl-outbox" }); }); })
+      .then(function () { if (r.left) throw new Error("still offline"); });   // the browser tries again later
+  }));
 });

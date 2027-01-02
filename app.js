@@ -55,6 +55,7 @@
     document.documentElement.lang = lang;
     qsa("[data-i18n]").forEach(function (el) { el.textContent = t(el.getAttribute("data-i18n")); });
     qsa(".lang-toggle button").forEach(function (b) { b.classList.toggle("on", b.getAttribute("data-lang") === lang); });
+    if ($("outboxBar")) renderOutbox();
     $("typeOther").placeholder = t("typeOtherPh");
     renderChips();
     if (state.loc) showLocation();
@@ -145,13 +146,14 @@
     if (code === "ANIMAL_NOT_FOUND") return t("errAnimalNotFound");
     return t("errServer", { msg: code || "?" });
   }
+  function netError() { var e = new Error(t("errNetwork")); e.network = true; return e; }
   function post(payload) {
     if (!CFG.BACKEND_URL) return Promise.reject(new Error(t("errNotSetup")));
-    if (!navigator.onLine) return Promise.reject(new Error(t("errNetwork")));
+    if (!navigator.onLine) return Promise.reject(netError());
     // text/plain avoids a CORS "preflight", which Google Apps Script does not answer.
     return fetch(CFG.BACKEND_URL, {
       method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(payload)
-    }).then(function (r) { return r.json(); }, function () { throw new Error(t("errNetwork")); })
+    }).then(function (r) { return r.json().catch(function () { throw netError(); }); }, function () { throw netError(); })
       .then(function (res) {
         if (!res || !res.ok) throw new Error(errMessage(res && res.error));
         return res;
@@ -171,8 +173,11 @@
     btn.textContent = on ? t("sending") : t(labelKey);
   }
   var doneShown = false;
-  function showDone(titleKey, textKey, id) {
+  function showDone(titleKey, textKey, id, saved) {
     doneShown = true;
+    $("doneCall").hidden = !saved;
+    $("page-done").classList.toggle("saved", !!saved);
+    $("page-done").querySelector(".done-burst span").textContent = saved ? "📦" : "🐾";
     $("doneTitle").textContent = t(titleKey);
     $("doneText").textContent = t(textKey);
     $("doneId").hidden = !id;
@@ -458,23 +463,95 @@
 
     var btn = $("reportSubmit");
     busy(btn, true, "submitReport");
-    post({
-      type: "report", lang: lang,
+    var payload = {
+      type: "report", lang: lang, clientId: newClientId(), seenAt: new Date().toISOString(),
       animalId: state.animal ? state.animal.id : "",
       animalType: animalTypeValue(), conditions: state.conditions, description: $("rDesc").value.trim(),
       name: name, email: email, phone: phone,
       lat: state.loc.lat, lng: state.loc.lng, accuracy: Math.round(state.loc.accuracy),
       address: state.address, landmark: $("landmark").value.trim(),
       photo: state.photo || ""
-    }).then(function (res) {
-      var mine = store("rl-myreports") || [];
-      mine.unshift(res.id);
-      store("rl-myreports", mine.slice(0, 30));
+    };
+    post(payload).then(function (res) {
+      rememberReport(res.id);
       resetReport();
       showDone("reportDoneTitle", "reportDoneText", res.id);
     }).catch(function (err) {
-      showError("contactError", err.message);
+      if (!err.network || !window.RLOutbox) return showError("contactError", err.message);
+      // No internet: keep the report on this phone and send it later by itself.
+      return saveForLater(payload).then(function () {
+        resetReport();
+        showDone("savedTitle", "savedText", null, true);
+      }, function () { showError("contactError", t("errSaveOffline")); });
     }).then(function () { busy(btn, false, "submitReport"); });
+  });
+
+  // =====================================================================
+  //  OFFLINE REPORTS: saved on the phone, sent when the internet is back
+  // =====================================================================
+  function newClientId() {
+    var r = (window.crypto && crypto.getRandomValues) ? Array.prototype.map.call(crypto.getRandomValues(new Uint8Array(8)), function (b) { return ("0" + b.toString(16)).slice(-2); }).join("")
+      : Math.random().toString(16).slice(2);
+    return "P-" + Date.now().toString(36) + "-" + r;
+  }
+  function rememberReport(id) {
+    var mine = store("rl-myreports") || [];
+    if (mine.indexOf(id) < 0) mine.unshift(id);
+    store("rl-myreports", mine.slice(0, 30));
+  }
+  function saveForLater(payload) {
+    return window.RLOutbox.add({ clientId: payload.clientId, url: CFG.BACKEND_URL, payload: payload, savedAt: payload.seenAt })
+      .then(function () {
+        askBackgroundSend();
+        renderOutbox();
+      });
+  }
+  function askBackgroundSend() {
+    if (!("serviceWorker" in navigator)) return;
+    navigator.serviceWorker.ready.then(function (reg) { if (reg.sync) return reg.sync.register("rl-outbox"); }).catch(function () {});
+  }
+  function collectSent(list) {
+    list.forEach(function (x) { rememberReport(x.id); });
+    if (list.length === 1) toast(t("savedSentOne", { id: list[0].id }));
+    else if (list.length > 1) toast(t("savedSentMany", { n: list.length }));
+    if (list.length && current.page === "myreports") loadMyReports();
+  }
+  var flushing = false;
+  function sendSaved() {
+    if (!window.RLOutbox || flushing || !navigator.onLine || !CFG.BACKEND_URL) return Promise.resolve();
+    flushing = true;
+    return window.RLOutbox.flush().then(function () { return window.RLOutbox.takeSent(); })
+      .then(collectSent).catch(function () {})
+      .then(function () { flushing = false; renderOutbox(); });
+  }
+  function renderOutbox() {
+    var box = $("outboxBar");
+    if (!window.RLOutbox) { box.hidden = true; return; }
+    window.RLOutbox.all().then(function (items) {
+      box.innerHTML = "";
+      box.hidden = !items.length;
+      if (!items.length) return;
+      var waiting = items.filter(function (i) { return !i.error; }), failed = items.filter(function (i) { return i.error; });
+      if (waiting.length) {
+        box.appendChild(h("p", { cls: "ob-title", text: "📦 " + t(waiting.length === 1 ? "savedWaitingOne" : "savedWaitingMany", { n: waiting.length }) }));
+        box.appendChild(h("p", { cls: "ob-sub", text: t(navigator.onLine ? "savedSending" : "savedWhenOnline") }));
+        if (navigator.onLine) box.appendChild(h("button", { type: "button", cls: "btn btn-secondary", text: t("sendNow"), onclick: function (e) { e.target.disabled = true; e.target.textContent = t("sending"); sendSaved(); } }));
+      }
+      failed.forEach(function (it) {
+        var p = it.payload;
+        box.appendChild(h("div", { cls: "ob-failed" }, [
+          h("p", { text: "⚠️ " + t("savedFailed") + " " + errMessage(it.error) }),
+          h("small", { text: [typeLabel(p.animalType), fmtDate(it.savedAt, true)].filter(Boolean).join(" · ") }),
+          h("button", { type: "button", cls: "btn btn-ghost small", text: t("removeSaved"), onclick: function () { window.RLOutbox.remove(it.clientId).then(renderOutbox); } })
+        ]));
+      });
+    }).catch(function () { box.hidden = true; });
+  }
+  window.addEventListener("online", function () { sendSaved(); });
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) sendSaved(); });
+  setInterval(function () { if (navigator.onLine && !document.hidden) sendSaved(); }, 30000);
+  if ("serviceWorker" in navigator) navigator.serviceWorker.addEventListener("message", function (e) {
+    if (e.data && e.data.type === "rl-outbox" && window.RLOutbox) window.RLOutbox.takeSent().then(collectSent).then(renderOutbox);
   });
 
   // =====================================================================
@@ -776,7 +853,7 @@
   }
 
   // ---------- Offline notice ----------
-  function updateOnline() { $("offlineBar").hidden = navigator.onLine; }
+  function updateOnline() { $("offlineBar").hidden = navigator.onLine; renderOutbox(); }
   window.addEventListener("online", updateOnline);
   window.addEventListener("offline", updateOnline);
 
@@ -807,4 +884,5 @@
   applyLanguage();
   updateOnline();
   route();
+  sendSaved();
 })();

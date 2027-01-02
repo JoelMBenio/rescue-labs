@@ -63,7 +63,7 @@ window.RL_LISTS = {
 
 window.I18N = {
   en: {
-    offline: "You are offline. You can still call us. Reports need internet.",
+    offline: "You are offline. You can still report: it is saved on your phone and sent when the internet is back. Urgent? Call us.",
     navHome: "Home", navVolunteer: "Volunteer", navRescues: "Our Rescues", navAbout: "About Us",
 
     heroSub: "Helping injured animals in Perambalur",
@@ -244,11 +244,24 @@ window.I18N = {
 
     errNotSetup: "The app is not connected to the team yet. Please use Emergency Call.",
     errNetwork: "Could not send. Please check your internet and try again, or use Emergency Call.",
+    errSaveOffline: "No internet, and the report could not be saved on this phone. Please call the team.",
+    savedTitle: "Saved on your phone",
+    savedText: "There is no internet right now. Your report is saved on this phone and will be sent by itself as soon as you are back online. You don't need to fill it again.",
+    savedUrgent: "Urgent? Call the team now:",
+    savedWaitingOne: "1 report is saved on this phone and waiting to be sent.",
+    savedWaitingMany: "{n} reports are saved on this phone and waiting to be sent.",
+    savedWhenOnline: "It will be sent by itself when the internet is back.",
+    savedSending: "Sending now…",
+    sendNow: "Send now",
+    savedSentOne: "✅ Your saved report was sent. Report number {id}.",
+    savedSentMany: "✅ Your {n} saved reports were sent.",
+    savedFailed: "A saved report could not be sent:",
+    removeSaved: "Remove it",
     errServer: "Something went wrong: {msg}"
   },
 
   ta: {
-    offline: "இணைய இணைப்பு இல்லை. நீங்கள் எங்களை அழைக்கலாம். புகார் அனுப்ப இணையம் தேவை.",
+    offline: "இணைய இணைப்பு இல்லை. புகார் அளிக்கலாம்: அது கைபேசியில் சேமிக்கப்பட்டு இணையம் வந்ததும் அனுப்பப்படும். அவசரமா? எங்களை அழைக்கவும்.",
     navHome: "முகப்பு", navVolunteer: "தன்னார்வலர்", navRescues: "மீட்புகள்", navAbout: "எங்களைப் பற்றி",
 
     heroSub: "பெரம்பலூரில் காயமடைந்த விலங்குகளுக்கு உதவுகிறோம்",
@@ -429,6 +442,19 @@ window.I18N = {
 
     errNotSetup: "செயலி இன்னும் குழுவுடன் இணைக்கப்படவில்லை. அவசர அழைப்பைப் பயன்படுத்தவும்.",
     errNetwork: "அனுப்ப முடியவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் முயலவும், அல்லது அவசர அழைப்பைப் பயன்படுத்தவும்.",
+    errSaveOffline: "இணையம் இல்லை, புகாரை இந்த கைபேசியில் சேமிக்கவும் முடியவில்லை. தயவுசெய்து குழுவை அழைக்கவும்.",
+    savedTitle: "உங்கள் கைபேசியில் சேமிக்கப்பட்டது",
+    savedText: "இப்போது இணையம் இல்லை. உங்கள் புகார் இந்த கைபேசியில் சேமிக்கப்பட்டுள்ளது. இணையம் வந்தவுடன் தானாகவே அனுப்பப்படும். மீண்டும் நிரப்ப வேண்டாம்.",
+    savedUrgent: "அவசரமா? இப்போதே குழுவை அழைக்கவும்:",
+    savedWaitingOne: "1 புகார் இந்த கைபேசியில் சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கிறது.",
+    savedWaitingMany: "{n} புகார்கள் இந்த கைபேசியில் சேமிக்கப்பட்டு அனுப்பக் காத்திருக்கின்றன.",
+    savedWhenOnline: "இணையம் வந்தவுடன் தானாகவே அனுப்பப்படும்.",
+    savedSending: "இப்போது அனுப்பப்படுகிறது…",
+    sendNow: "இப்போதே அனுப்பு",
+    savedSentOne: "✅ சேமித்த உங்கள் புகார் அனுப்பப்பட்டது. புகார் எண் {id}.",
+    savedSentMany: "✅ சேமித்த உங்கள் {n} புகார்கள் அனுப்பப்பட்டன.",
+    savedFailed: "சேமித்த ஒரு புகாரை அனுப்ப முடியவில்லை:",
+    removeSaved: "அதை நீக்கு",
     errServer: "ஏதோ தவறு நடந்தது: {msg}"
   }
 };
