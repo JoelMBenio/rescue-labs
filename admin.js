@@ -200,14 +200,28 @@
     if (!window.L || !$(id)) return null;
     if (!maps[id]) {
       maps[id] = window.L.map(id).setView(PERAMBALUR, 12);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: "© OpenStreetMap contributors"
-      }).addTo(maps[id]);
+      addBaseLayers(maps[id]);
       maps[id]._rl = window.L.layerGroup().addTo(maps[id]);
     }
     maps[id]._rl.clearLayers();
     setTimeout(function () { maps[id].invalidateSize(); }, 50);
     return maps[id];
+  }
+  // Every map has a Map / Satellite switch (top right). The last choice is remembered.
+  // Satellite photos: Esri World Imagery (free, with credit), with road and place names on top.
+  function addBaseLayers(map) {
+    var L = window.L;
+    var street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
+    var esri = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+    var sat = L.layerGroup([
+      L.tileLayer(esri + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Satellite © Esri, Maxar, Earthstar Geographics" }),
+      L.tileLayer(esri + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 }),
+      L.tileLayer(esri + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 })
+    ]);
+    var choice = localStorage.getItem("rl-admin-map") === "sat" ? sat : street;
+    choice.addTo(map);
+    L.control.layers({ "🗺️ Map": street, "🛰️ Satellite": sat }, null, { collapsed: false, position: "topright" }).addTo(map);
+    map.on("baselayerchange", function (e) { localStorage.setItem("rl-admin-map", e.layer === sat ? "sat" : "map"); });
   }
   function dot(map, lat, lng, color, popup) {
     var m = window.L.circleMarker([Number(lat), Number(lng)], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 });
@@ -229,16 +243,18 @@
     return Math.abs(sum) / 2;
   }
   function areaText(km2) { return km2 >= 1 ? km2.toFixed(2) + " km²" : Math.round(km2 * 1e6).toLocaleString("en-IN") + " m²"; }
+  // A segment is drawn only as the area inside its pins, with its name written faintly in the middle.
   function segCircle(map, s) {
     var poly = segPoints(s);
-    var c = poly ? window.L.polygon(poly, { color: "#173b59", weight: 2, fillOpacity: .15 })
-      : window.L.circle([Number(s.lat), Number(s.lng)], { radius: Number(s.radius) || 1500, color: "#173b59", weight: 2, fillOpacity: .12 });
+    if (!poly) return [];
+    var c = window.L.polygon(poly, { color: "#173b59", weight: 2, fillOpacity: .15 });
     var dogs = (Number(s.maleDogs) || 0) + (Number(s.femaleDogs) || 0);
     c.bindPopup(h("div", {}, [h("b", { text: s.id + " · " + s.name }), h("div", { text: s.surveyStatus + " · " + dogs + " dogs, " + (Number(s.cats) || 0) + " cats" })]));
+    c.bindTooltip(s.name || s.id, { permanent: true, direction: "center", className: "seg-label", interactive: false });
     c.addTo(map._rl);
-    return poly || [[Number(s.lat), Number(s.lng)]];
+    return poly;
   }
-  function segVisible(s) { return !!segPoints(s) || hasLL(s.lat, s.lng); }
+  function segVisible(s) { return !!segPoints(s); }
   function fit(map, pts) {
     if (pts.length) map.fitBounds(window.L.latLngBounds(pts).pad(0.2), { maxZoom: 15 });
   }
@@ -512,7 +528,7 @@
       if (!window.L) return;
       var start = hasLL(latIn.value, lngIn.value) ? [Number(latIn.value), Number(lngIn.value)] : PERAMBALUR;
       var m = window.L.map(box).setView(start, hasLL(latIn.value, lngIn.value) ? 16 : 12);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      addBaseLayers(m);
       var mk = hasLL(latIn.value, lngIn.value) ? window.L.marker(start).addTo(m) : null;
       m.on("click", function (e) {
         latIn.value = e.latlng.lat.toFixed(6); lngIn.value = e.latlng.lng.toFixed(6);
@@ -847,7 +863,7 @@
         h("p", { cls: "mono", text: s.id }),
         h("h3", { text: s.name }),
         h("span", { cls: "badge" + (s.surveyStatus === "Completed" ? "" : s.surveyStatus === "In Progress" ? " progress" : " pending"), text: s.surveyStatus }),
-        h("p", { cls: "meta", text: [s.description, s.surveyDate && "Surveyed " + fmt(s.surveyDate), segPoints(s) ? "Area " + areaText(areaKm2(segPoints(s))) + " (" + segPoints(s).length + " pins)" : "Radius " + (s.radius || 1500) + " m"].filter(Boolean).join(" · ") }),
+        h("p", { cls: "meta", text: [s.description, s.surveyDate && "Surveyed " + fmt(s.surveyDate), segPoints(s) ? "Area " + areaText(areaKm2(segPoints(s))) + " (" + segPoints(s).length + " pins)" : "⚠️ Area not marked yet: tap Edit and drop pins"].filter(Boolean).join(" · ") }),
         h("p", { text: "🐕 " + dogs + " dogs (" + (Number(s.maleDogs) || 0) + " M, " + (Number(s.femaleDogs) || 0) + " F) · 🐈 " + (Number(s.cats) || 0) + " cats · 🐾 " + (Number(s.others) || 0) + " others · 🚑 " + (Number(s.injured) || 0) + " injured" }),
         s.remarks ? h("p", { cls: "meta", text: s.remarks }) : null,
         h("div", { cls: "row-actions" }, [
@@ -902,12 +918,9 @@
     setTimeout(function () {
       if (!window.L) return;
       m = window.L.map(box, { doubleClickZoom: false }).setView(PERAMBALUR, 13);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      addBaseLayers(m);
       // An old circle segment is shown faintly as a guide while drawing.
-      if (!initial && v && hasLL(v.lat, v.lng)) {
-        old = window.L.circle([Number(v.lat), Number(v.lng)], { radius: Number(v.radius) || 1500, color: "#94a3b8", weight: 1, dashArray: "4 4", fillOpacity: .05 }).addTo(m);
-        m.fitBounds(old.getBounds());
-      }
+      if (!initial && v && hasLL(v.lat, v.lng)) m.setView([Number(v.lat), Number(v.lng)], 14);
       m.on("click", function (e) { if (done) return; pins.push([e.latlng.lat, e.latlng.lng]); draw(); });
       draw();
       if (pins.length) m.fitBounds(window.L.latLngBounds(pins).pad(0.2));
@@ -918,7 +931,7 @@
     return {
       el: el,
       value: function () {
-        if (!pins.length) return (v && hasLL(v.lat, v.lng)) ? {} : { error: "Mark the segment area: tap the map to drop pins, then press Done." };
+        if (!pins.length) return (v && v.id) ? {} : { error: "Mark the segment area: tap the map to drop pins, then press Done." };
         if (!done) return { error: pins.length < 3 ? "Drop at least 3 pins to make an area." : "Press ✓ Done under the map to finish the area." };
         var c = centreOf(pins), R = 6371008.8, rad = 0;
         pins.forEach(function (p) {
