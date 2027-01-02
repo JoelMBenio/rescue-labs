@@ -9,7 +9,7 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon-192.png" type="image/png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=11">
+  <link rel="stylesheet" href="styles.css?v=12">
 </head>
 <body>
   <header class="topbar">
@@ -34,7 +34,7 @@
         </a>
       </div>
       <div class="hero">
-        <img class="hero-logo" src="icons/logo-clear.png?v=11" alt="Rescue Labs logo" width="132" height="132">
+        <img class="hero-logo" src="icons/logo-clear.png?v=12" alt="Rescue Labs logo" width="132" height="132">
         <h1>Rescue Labs</h1>
         <p data-i18n="heroSub"></p>
       </div>
@@ -49,13 +49,14 @@
         <span class="big-title" data-i18n="callBtn"></span>
         <span class="big-sub phone-display"></span>
       </a>
+      <div id="outboxBar" class="outbox-bar" role="status" aria-live="polite" hidden></div>
       <p id="devNotice" class="dev-notice" hidden data-i18n="devNotice"></p>
     </section>
 
     <!-- ===================== SIGN IN (once) ===================== -->
     <section id="page-signin" class="page" hidden>
       <div class="hero">
-        <img class="hero-logo" src="icons/logo-clear.png?v=11" alt="Rescue Labs logo" width="132" height="132">
+        <img class="hero-logo" src="icons/logo-clear.png?v=12" alt="Rescue Labs logo" width="132" height="132">
         <h1>Rescue Labs</h1>
         <p data-i18n="heroSub"></p>
       </div>
@@ -352,6 +353,7 @@
         <h1 id="doneTitle"></h1>
         <p id="doneText"></p>
         <p class="done-id" id="doneId" hidden></p>
+        <a href="tel:" class="btn btn-call-soft wide emergency-link" id="doneCall" hidden><span data-i18n="savedUrgent"></span> <b class="phone-display"></b></a>
         <p class="done-thanks" id="doneThanks" data-i18n="thanksVoice"></p>
         <a href="#myreports" class="btn btn-secondary wide" id="doneMyReports" data-i18n="yourReports"></a>
         <a href="#home" class="btn btn-primary wide" data-i18n="backHome"></a>
@@ -376,8 +378,9 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="config.js?v=11"></script>
-  <script src="i18n.js?v=11"></script>
-  <script src="app.js?v=11"></script>
+  <script src="config.js?v=12"></script>
+  <script src="i18n.js?v=12"></script>
+  <script src="outbox.js?v=12"></script>
+  <script src="app.js?v=12"></script>
 </body>
 </html>

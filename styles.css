@@ -295,3 +295,14 @@ input[type="date"] { min-height: 52px; }
 .privacy summary { cursor: pointer; font-weight: 800; color: var(--navy); font-size: 1.05rem; padding: 4px 0; }
 .privacy h3 { font-size: .98rem; margin: 1em 0 .2em; }
 .privacy p { margin: 0 0 .4em; font-size: .95rem; color: #334155; }
+
+/* Reports saved on the phone while offline */
+.outbox-bar { background: #fff7e6; border: 1.5px solid #f5c66b; border-radius: var(--radius); padding: 14px 16px; margin: 14px 0 0; }
+.outbox-bar .ob-title { margin: 0; font-weight: 700; color: #7a4b00; }
+.outbox-bar .ob-sub { margin: 4px 0 0; color: #7a4b00; font-size: .92rem; }
+.outbox-bar .btn { margin-top: 10px; }
+.ob-failed { border-top: 1px solid #f5c66b; margin-top: 10px; padding-top: 10px; }
+.ob-failed p { margin: 0; font-weight: 600; color: #9f1239; }
+.ob-failed small { display: block; color: var(--muted); margin: 2px 0 6px; }
+.btn-call-soft { flex-direction: column; gap: 2px; background: var(--navy-soft); color: var(--navy); border: 1.5px solid #c9d6e3; font-weight: 700; text-decoration: none; margin: 6px 0 10px; }
+.btn-call-soft b { font-size: 1.25rem; }

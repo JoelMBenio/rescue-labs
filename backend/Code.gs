@@ -40,7 +40,8 @@ var SCHEMA = {
     ["phone", "Reporter phone"], ["lat", "Latitude"], ["lng", "Longitude"], ["accuracy", "Accuracy (m)"],
     ["address", "Address"], ["landmark", "Landmark"], ["mapLink", "Map link"], ["photoId", "Photo ID"],
     ["photoLink", "Photo link"], ["lang", "Language"], ["assignedTo", "Assigned to"],
-    ["remarks", "Admin remarks"], ["updates", "Status updates"], ["updated", "Last updated"]
+    ["remarks", "Admin remarks"], ["updates", "Status updates"], ["updated", "Last updated"],
+    ["seenAt", "Seen at (saved offline)"], ["clientId", "Phone copy ID"]
   ],
   Animals: [
     ["id", "Animal ID"], ["registered", "Registered on"], ["name", "Name"], ["animalType", "Animal type"],
@@ -174,6 +175,13 @@ function doPost(e) {
 // Report an injured / sick animal (with or without an RL Collar)
 // ---------------------------------------------------------------
 function handleReport(d) {
+  // A report saved on a phone without internet is sent later, maybe more than once if the
+  // connection drops mid-way: the phone's own ID makes sure it is saved only once.
+  var clientId = clean(d.clientId, 40);
+  if (clientId) {
+    var dup = findBy("Reports", "clientId", clientId);
+    if (dup) return { ok: true, id: dup.id, duplicate: true };
+  }
   var name = clean(d.name, 80), email = clean(d.email, 120), phone = clean(d.phone, 15);
   var lat = Number(d.lat), lng = Number(d.lng);
   var animal = null;
@@ -198,13 +206,17 @@ function handleReport(d) {
 
   var photo = hasPhoto ? savePhoto(d.photo, id) : null;
   var now = new Date();
+  // When the report waited on the phone (no internet), keep the time the animal was actually seen.
+  var seenAt = d.seenAt ? new Date(d.seenAt) : null;
+  if (!seenAt || isNaN(seenAt) || seenAt > now || now - seenAt < 2 * 60 * 1000 || now - seenAt > 30 * 24 * 3600 * 1000) seenAt = null;
   var rep = {
     id: id, received: now, status: "Pending", method: animal ? "QR report" : "Photo report",
     animalId: animal ? animal.id : "", animalType: animalType, conditions: conditions, description: desc,
     name: name, email: email, phone: "'" + phone, lat: lat, lng: lng, accuracy: Number(d.accuracy) || "",
     address: address, landmark: landmark, mapLink: mapLink,
     photoId: photo ? photo.id : "", photoLink: photo ? photo.url : "", lang: d.lang === "ta" ? "Tamil" : "English",
-    assignedTo: "", remarks: "", updates: "Pending (" + fmtDateTime(now) + ")", updated: now
+    assignedTo: "", remarks: "", updates: "Pending (" + fmtDateTime(now) + ")", updated: now,
+    seenAt: seenAt || "", clientId: clientId
   };
   append("Reports", rep);
 
@@ -223,20 +235,21 @@ function handleReport(d) {
 
   // Email the team
   var rows = [
-    ["Report ID", id], ["Method", rep.method], ["Animal", animalType + (animal ? " - " + animal.id + (animal.name ? " (" + animal.name + ")" : "") : "")],
+    ["Report ID", id], ["Method", rep.method]].concat(seenAt ? [["⏱ Seen at", fmtDateTime(seenAt) + " (no internet then; sent " + fmtDateTime(now) + ")"]] : []).concat([ ["Animal", animalType + (animal ? " - " + animal.id + (animal.name ? " (" + animal.name + ")" : "") : "")],
     ["Injury / condition", conditions || "-"], ["Description", desc || "-"],
     ["Reporter", name], ["Phone", phone], ["Email", email],
     ["Location", lat.toFixed(6) + ", " + lng.toFixed(6) + " (±" + (Number(d.accuracy) || "?") + " m)"],
     ["Address", address || "-"], ["Landmark", landmark || "-"]
-  ];
-  var html = "<h2 style='color:#1f8a52'>🐾 New " + (animal ? "RL Collar (QR) " : "") + "animal report</h2>" + table(rows) +
+  ]);
+  var html = "<h2 style='color:#1f8a52'>🐾 New " + (animal ? "RL Collar (QR) " : "") + "animal report</h2>" +
+    (seenAt ? "<p style='background:#fef3c7;padding:8px 12px;border-radius:8px'><b>Saved offline:</b> the reporter had no internet. The animal was seen at " + fmtDateTime(seenAt) + ", so it may have moved.</p>" : "") + table(rows) +
     "<p><a href='" + mapLink + "' style='font-size:18px'><b>📍 Open location in Google Maps</b></a></p>" +
     "<p><a href='tel:" + phone + "'>📞 Call the reporter</a>" + (photo ? " · <a href='" + photo.url + "'>Photo in Drive</a>" : "") +
     (animal ? " · <a href='" + APP_URL + "#animal/" + animal.id + "'>Animal profile</a>" : "") + "</p>" +
     (photo ? "<p><img src='cid:animal' style='max-width:100%;border-radius:8px'></p>" : "");
   var mail = {
     to: teamEmail(), replyTo: email, name: "Rescue Labs App", htmlBody: html,
-    subject: "🐾 New report " + id + " – " + (animalType || "Animal") + " – " + (landmark || address.split(",")[0] || (lat.toFixed(4) + ", " + lng.toFixed(4)))
+    subject: "🐾 New report " + id + (seenAt ? " (sent late)" : "") + " – " + (animalType || "Animal") + " – " + (landmark || address.split(",")[0] || (lat.toFixed(4) + ", " + lng.toFixed(4)))
   };
   if (photo) mail.inlineImages = { animal: photo.blob };
   else if (animal && animal.photoId) {
