@@ -200,14 +200,28 @@
     if (!window.L || !$(id)) return null;
     if (!maps[id]) {
       maps[id] = window.L.map(id).setView(PERAMBALUR, 12);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-        maxZoom: 19, attribution: "© OpenStreetMap contributors"
-      }).addTo(maps[id]);
+      addBaseLayers(maps[id]);
       maps[id]._rl = window.L.layerGroup().addTo(maps[id]);
     }
     maps[id]._rl.clearLayers();
     setTimeout(function () { maps[id].invalidateSize(); }, 50);
     return maps[id];
+  }
+  // Every map has a Map / Satellite switch (top right). The last choice is remembered.
+  // Satellite photos: Esri World Imagery (free, with credit), with road and place names on top.
+  function addBaseLayers(map) {
+    var L = window.L;
+    var street = L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap contributors" });
+    var esri = "https://server.arcgisonline.com/ArcGIS/rest/services/";
+    var sat = L.layerGroup([
+      L.tileLayer(esri + "World_Imagery/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18, attribution: "Satellite © Esri, Maxar, Earthstar Geographics" }),
+      L.tileLayer(esri + "Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 }),
+      L.tileLayer(esri + "Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, maxNativeZoom: 18 })
+    ]);
+    var choice = localStorage.getItem("rl-admin-map") === "sat" ? sat : street;
+    choice.addTo(map);
+    L.control.layers({ "🗺️ Map": street, "🛰️ Satellite": sat }, null, { collapsed: false, position: "topright" }).addTo(map);
+    map.on("baselayerchange", function (e) { localStorage.setItem("rl-admin-map", e.layer === sat ? "sat" : "map"); });
   }
   function dot(map, lat, lng, color, popup) {
     var m = window.L.circleMarker([Number(lat), Number(lng)], { radius: 8, color: "#fff", weight: 2, fillColor: color, fillOpacity: 1 });
@@ -512,7 +526,7 @@
       if (!window.L) return;
       var start = hasLL(latIn.value, lngIn.value) ? [Number(latIn.value), Number(lngIn.value)] : PERAMBALUR;
       var m = window.L.map(box).setView(start, hasLL(latIn.value, lngIn.value) ? 16 : 12);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      addBaseLayers(m);
       var mk = hasLL(latIn.value, lngIn.value) ? window.L.marker(start).addTo(m) : null;
       m.on("click", function (e) {
         latIn.value = e.latlng.lat.toFixed(6); lngIn.value = e.latlng.lng.toFixed(6);
@@ -902,7 +916,7 @@
     setTimeout(function () {
       if (!window.L) return;
       m = window.L.map(box, { doubleClickZoom: false }).setView(PERAMBALUR, 13);
-      window.L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", { maxZoom: 19, attribution: "© OpenStreetMap" }).addTo(m);
+      addBaseLayers(m);
       // An old circle segment is shown faintly as a guide while drawing.
       if (!initial && v && hasLL(v.lat, v.lng)) {
         old = window.L.circle([Number(v.lat), Number(v.lng)], { radius: Number(v.radius) || 1500, color: "#94a3b8", weight: 1, dashArray: "4 4", fillOpacity: .05 }).addTo(m);

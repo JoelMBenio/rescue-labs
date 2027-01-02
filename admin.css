@@ -173,3 +173,6 @@ details.more > summary { cursor: pointer; font-weight: 600; font-size: .9rem; co
 .big-q { font-size: 1.1rem !important; font-weight: 800; color: var(--navy); margin: 2px 0 6px; }
 .name-step > input { font-size: 1.05rem; }
 .name-step details.fold { margin-top: 12px; }
+/* Map / Satellite switch */
+.leaflet-control-layers-expanded { padding: 4px 8px; border-radius: 10px; font: 600 .85rem/1.4 Inter, system-ui, sans-serif; }
+.leaflet-control-layers-base label { margin: 2px 0; cursor: pointer; }
