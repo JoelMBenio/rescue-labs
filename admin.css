@@ -176,3 +176,6 @@ details.more > summary { cursor: pointer; font-weight: 600; font-size: .9rem; co
 /* Map / Satellite switch */
 .leaflet-control-layers-expanded { padding: 4px 8px; border-radius: 10px; font: 600 .85rem/1.4 Inter, system-ui, sans-serif; }
 .leaflet-control-layers-base label { margin: 2px 0; cursor: pointer; }
+/* Segment name written faintly inside its area */
+.leaflet-tooltip.seg-label { background: transparent; border: 0; box-shadow: none; padding: 0; color: #173b59; opacity: .5 !important; font: 800 .95rem/1.2 Inter, system-ui, sans-serif; text-align: center; white-space: nowrap; text-shadow: 0 0 3px #fff, 0 0 6px #fff; }
+.leaflet-tooltip.seg-label::before { display: none; }
